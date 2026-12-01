@@ -8,12 +8,17 @@ name: Deploy to Cloud Run
 # separate migrate job.
 #
 # Required repo config (Settings -> Secrets and variables -> Actions):
-#   Secrets:   GCP_SA_KEY (service-account JSON key), AGENT_GEMINI_API_KEY
+#   Secrets:   AGENT_GEMINI_API_KEY
+# Google Cloud sign-in is keyless (Workload Identity Federation, provider data0-github).
 #   Variables: PROJECT_ID, REGION, SERVICE_NAME, AGENT_LLM_MODEL
 
 on:
   push:
     branches: [main]
+
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
   deploy:
@@ -23,7 +28,8 @@ jobs:
 
       - uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
+          workload_identity_provider: projects/870371939888/locations/global/workloadIdentityPools/github/providers/data0-github
+          service_account: github-actions-deployer@ai-agent-boilerplate0.iam.gserviceaccount.com
 
       - uses: google-github-actions/setup-gcloud@v2
 
