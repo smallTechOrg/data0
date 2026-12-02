@@ -34,14 +34,9 @@
   2026-07-07 "Backlog seeded from stale parity audit"). Verified against HEAD: C9, C14, C16, and
   C13+C17 are all SHIPPED, C11's JSON half was fixed by D9, and C11's TXT-delimiter-sniffing half
   was fixed 2026-07-08 (see Log) — no parity-gap items remain open.
-- **Free-tier Gemini key: 15 req/min AND 500 req/day** (updated 2026-07-07). The per-minute
-  throttle now self-heals via the provider's adaptive 429 retry (`9dd9fa6` — see Log). The
-  DAILY cap does not (retrying is pointless; the retry fail-fasts it by design) — a heavy
-  testing day can brick all real-key work until ~midnight Pacific. Empirically confirmed the
-  key is SERVED as free tier despite the account having paid billing (both quota IDs say
-  `FreeTier`): the key's project isn't linked to billing. Fix in AI Studio (link project to
-  billing, or mint a key under the billed project) — lifts both caps. Pending: one live
-  re-verification of the retry→success path (un-paced full suite) after quota reset.
+- ~~**Free-tier LLM key: 15 req/min AND 500 req/day**~~ (closed 2026-12-02 — obsolete). This
+  quota issue belonged to the previous LLM provider's key, which has been removed; all LLM calls
+  now go through the router0 gateway (see roadmap "LLM via router0").
 
 ---
 
@@ -101,9 +96,9 @@
   paid tier.
 - **Root cause(s):** (1) the key is SERVED as free tier despite paid billing on the account —
   burst-tested empirically: exactly 15 rapid calls OK, 16th throttled with quotaId
-  `...FreeTier`; the key's Google Cloud project isn't linked to the billing account. (2) The
+  `...FreeTier`; the key's cloud project isn't linked to the billing account. (2) The
   app had no 429 handling anywhere — a throttle mid-ReAct-loop failed the whole run.
-- **Fix:** adaptive retry in `GeminiProvider` — engages ONLY on an actual 429 (zero cost
+- **Fix:** adaptive retry in the then-provider class (since removed with the move to router0) — engages ONLY on an actual 429 (zero cost
   otherwise), honors the server's suggested `retryDelay` (+0.5s) with 2/8/30s fallback, ≤3
   retries, 90s total ceiling that fail-fasts a genuinely exhausted key. 6 offline tests with
   real SDK error shapes. Unit suite 318 green.
@@ -166,7 +161,7 @@
   BEFORE the datetime branch since `pd.NaT` IS a datetime that isoformats to `'NaT'`;
   np.timedelta64 branch moved BEFORE np.integer), and the capture-site dumps uses `default=str`
   so any future exotic value degrades to a string instead of vaporizing the chart. 10 regression
-  tests incl. a nodes-level `pd.Interval` degrade test. Real-Gemini chart e2e green.
+  tests incl. a nodes-level `pd.Interval` degrade test. Real-LLM chart e2e green.
   Spec follow-up `5417e2e` documented the guarantee + fixed the imprecise "serialisation failure
   → step error" wording (a capture failure is a step error; a serialization failure only logs).
 
@@ -240,7 +235,7 @@
   capped at 4000; memory wasn't).
 - **Fix:** facts-only injection when facts exist, raw-text fallback when they don't (offline/stub
   compression yields `[]` — memory must never silently drop); 4000-char cap with a 400 mirroring
-  `PATCH /datasets/{id}/context`; live counter in the memory modal. Real-Gemini test asserts the
+  `PATCH /datasets/{id}/context`; live counter in the memory modal. Real-LLM test asserts the
   injected block contains the facts and NOT the raw text.
 
 ### 2026-07-02 — Dark-mode contrast + toggle-visibility fixes (6126224, 98585e0, 94d280a, b2edc94)
@@ -287,7 +282,7 @@
 - **Fix (two-part):** prompt mandate in plan_action.md + a deterministic graph guardrail —
   `wants_chart` regex at setup, a "chart is REQUIRED" reminder while unmet, `after_plan` forcing
   extra plan iterations (`chart_force_count` capped so stub mode still terminates). Verified 5/5
-  real-Gemini runs. (This guardrail is also what amplified the 2026-07-06 serialization bug —
+  real-LLM runs. (This guardrail is also what amplified the 2026-07-06 serialization bug —
   guardrails that retry on a symptom compound whatever silently causes the symptom.)
 
 ### 2026-06-30 — C29 breakdown never added up (df62d5c → 503e5b2)

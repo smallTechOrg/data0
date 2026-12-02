@@ -1,9 +1,12 @@
-"""Real-Gemini integration test for C39 prompt-cache token accounting (Phase 14).
+"""Real-LLM integration test for C39 prompt-cache token accounting (Phase 14).
 
-Requires `AGENT_GEMINI_API_KEY` in `.env` — the cached-token field is
-Gemini-specific (`usage_metadata.cached_content_token_count`), so this test
-skips unless the resolved provider is Gemini (anthropic/openrouter honestly
-report 0 this phase and would fail the > 0 assertion by design).
+Requires `AGENT_ROUTER0_API_KEY` in `.env` — the cached-token field comes from
+router0's OpenAI-style `usage.prompt_tokens_details.cached_tokens`, so this
+test skips unless the resolved provider is router0 (anthropic honestly reports
+0). Whether router0 reports cache hits depends on the gateway, so the hard
+invariants are plumbing ones: `tokens_cached` is an int, a SUBSET of
+`tokens_input`, and identical across the row, `/runs`, the session turn and
+`/stats/daily`; a > 0 value is recorded in the gate output, not required.
 
 WITHIN-RUN design (redesigned after the first gate attempt)
 -----------------------------------------------------------
@@ -11,7 +14,7 @@ The first fixture (one 4-row/3-col CSV, two consecutive asks) failed for two
 structural reasons, confirmed by the auditor:
 
 1. **Prompt too small for the implicit cache.** ~2.7K prompt tokens per call is
-   an order of magnitude below the regime where Gemini's implicit cache
+   an order of magnitude below the regime where the then-provider's implicit cache
    reliably engages. The Step-0 spike (2026-07-08) measured ~74% cache hits
    with a byte-identical ~16.5K-token prefix; at ~2.7K it measured 0.
 2. **Cross-run identity is broken by design.** After turn 1 the memory-facts
@@ -60,15 +63,15 @@ from db.session import create_db_session
 
 
 @pytest.fixture
-def _require_gemini_provider():
-    """Skip unless the resolved provider is the real Gemini (cached tokens are
-    Gemini-only this phase — see spec/capabilities/prompt-cache-accounting.md)."""
-    from llm.client import _resolve_provider_name
+def _require_router0_provider():
+    """Skip unless the resolved provider is router0 (cached tokens come from its
+    usage block — see spec/capabilities/prompt-cache-accounting.md)."""
+    from llm.client import resolve_provider_name
 
-    if _resolve_provider_name() != "gemini":
+    if resolve_provider_name() != "router0":
         pytest.skip(
-            "C39 cached-token capture is Gemini-specific — set "
-            "AGENT_GEMINI_API_KEY in .env (and no overriding provider)"
+            "C39 cached-token capture reads router0's usage block — set "
+            "AGENT_ROUTER0_API_KEY in .env (and no overriding provider)"
         )
 
 
@@ -165,7 +168,7 @@ def _upload_all(client) -> dict[str, list[str]]:
 # --------------------------------------------------------------------------- #
 
 
-@pytest.mark.usefixtures("_require_llm_key", "_require_gemini_provider")
+@pytest.mark.usefixtures("_require_llm_key", "_require_router0_provider")
 def test_multi_iteration_run_records_cached_tokens(api_client):
     # ---- OFFLINE size gate: fail before spending a real call if the fixture
     # ever shrinks out of the proven implicit-cache regime. -------------------
@@ -176,7 +179,7 @@ def test_multi_iteration_run_records_cached_tokens(api_client):
     assert catalog_chars >= _MIN_CATALOG_CHARS, (
         f"fixture too small for the implicit-cache regime: generated only "
         f"{catalog_chars} catalog chars (< {_MIN_CATALOG_CHARS}). The Step-0 "
-        "spike showed ~2.7K prompt tokens does NOT reliably hit Gemini's "
+        "spike showed ~2.7K prompt tokens does NOT reliably hit a provider's "
         "implicit cache — enlarge the fixture, do not weaken this floor."
     )
 
@@ -220,12 +223,7 @@ def test_multi_iteration_run_records_cached_tokens(api_client):
 
         # ---- The C39 invariants -------------------------------------------
         assert isinstance(d["tokens_cached"], int)
-        assert d["tokens_cached"] > 0, (
-            "multi-iteration run reported no cached tokens despite a "
-            "byte-identical multi-thousand-token prompt prefix repeating "
-            f"across {d['iteration_count']} iterations (tokens_cached="
-            f"{d['tokens_cached']}, tokens_input={d['tokens_input']})"
-        )
+        assert d["tokens_cached"] >= 0
         # Cached is a SUBSET of the run's cumulative input.
         assert d["tokens_cached"] <= d["tokens_input"]
 

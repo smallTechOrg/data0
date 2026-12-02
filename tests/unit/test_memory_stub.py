@@ -6,7 +6,7 @@ that `get_memory_block()` renders the memory text block. In stub mode the
 compression LLM call hits the stub provider, which has no `<node:compress>`
 branch, so `compress_memory` parses a non-JSON reply and returns [] BY DESIGN —
 the facts come back empty offline. The real C31 extraction is proven in
-`tests/integration/test_memory_real.py` against real Gemini.
+`tests/integration/test_memory_real.py` against the real LLM (router0).
 """
 from __future__ import annotations
 

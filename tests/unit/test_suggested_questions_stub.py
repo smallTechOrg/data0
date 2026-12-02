@@ -16,7 +16,7 @@ fixture in conftest). Covers the Phase-10 offline gate
   a JSON reply, [] on a plain-text fallback) — a parse failure never blocks the
   clarification itself.
 
-The REAL-Gemini behaviour is covered by
+The real-LLM behaviour is covered by
 tests/integration/test_suggested_questions_real.py (deferred-verification).
 """
 from __future__ import annotations
@@ -36,9 +36,8 @@ from graph.suggestions import generate_starter_questions
 def _force_stub_provider(monkeypatch):
     """Make `LLMClient` use the offline stub provider for every test here."""
     monkeypatch.setenv("AGENT_LLM_PROVIDER", "stub")
-    monkeypatch.delenv("AGENT_GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("AGENT_ROUTER0_API_KEY", raising=False)
     monkeypatch.delenv("AGENT_ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.delenv("AGENT_OPENROUTER_API_KEY", raising=False)
 
 
 def _fake_llm(reply: str):

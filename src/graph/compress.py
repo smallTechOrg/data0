@@ -39,7 +39,7 @@ _COMPRESS_PROMPT_PATH = _PROMPTS_DIR / "compress.md"
 
 # Node tag so the stub provider can branch deterministically. The stub has no
 # `<node:compress>` branch, so OFFLINE the reply is non-JSON and the parse below
-# yields [] by design (graceful). The authoritative gate is real Gemini.
+# yields [] by design (graceful). The authoritative gate is the real LLM (router0).
 _COMPRESS_TAG = "<node:compress>"
 
 # Per-dataset in-flight locks so concurrent triggers don't double-run (spec's

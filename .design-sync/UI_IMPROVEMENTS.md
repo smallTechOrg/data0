@@ -140,7 +140,7 @@ A modern, sophisticated data analysis interface that feels premium and trustwort
 ├─────────────────────────────────┤
 │ 📊 Token Usage                  │ (icon + title)
 │ ─────────────────────────────   │
-│ Model: gemini-flash-lite        │ (clear label)
+│ Model: claude-haiku-5-5        │ (clear label)
 │ ─────────────────────────────   │
 │ Last query:    12,234 → 4,567   │ (in/out format)
 │ Today:         54,321 → 18,901  │

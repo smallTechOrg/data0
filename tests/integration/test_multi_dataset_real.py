@@ -1,7 +1,7 @@
 """Real-LLM integration test for multi-dataset cross-join Q&A (C14).
 
-Requires an LLM key in `.env` (`AGENT_GEMINI_API_KEY`, `AGENT_ANTHROPIC_API_KEY`,
-or `AGENT_OPENROUTER_API_KEY`). Auto-skips when none is present.
+Requires an LLM key in `.env` (`AGENT_ROUTER0_API_KEY`, or
+`AGENT_ANTHROPIC_API_KEY`). Auto-skips when none is present.
 
 Uploads two small, self-contained CSVs — a products table and a sales table
 sharing a `product_id` key — then asks a question that requires joining both.

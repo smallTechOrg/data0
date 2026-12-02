@@ -29,11 +29,11 @@ import type { LastQueryTokens } from '@/components/analyse/AnalyseTab'
  * (prompt) and output (completion). Keyed by the model id reported in
  * GET /stats/daily (`stats.model`).
  *
- * Gemini rates are Google's published list prices as of June 2026
- * (ai.google.dev/gemini-api/docs/pricing); the tiered Pro models (3.1 Pro,
- * 2.5 Pro) use the standard ≤200k-token tier here. This mirrors the table in
- * SettingsPanel so the sidebar cost estimate works out of the box; the
- * user-configured price from Settings (D4) still takes precedence when set.
+ * Rates are Anthropic's published list prices for the Claude models served
+ * through router0 (Claude Haiku 5.5's rate is its <=100K-token-prompt tier).
+ * This mirrors the table in SettingsPanel so the sidebar cost estimate works
+ * out of the box; the user-configured price from Settings (D4) still takes
+ * precedence when set.
  *
  * If a model's real rate is genuinely unknown, map it to `null` so the UI shows
  * "N/A" rather than fabricating a number.
@@ -46,18 +46,8 @@ interface ModelPrice {
 }
 
 const PRICING_USD_PER_MILLION_TOKENS: Record<string, ModelPrice | null> = {
-  'gemini-3.5-flash': { inputPerMillion: 1.5, outputPerMillion: 9.0 },
-  'gemini-3.1-pro-preview': { inputPerMillion: 2.0, outputPerMillion: 12.0 },
-  'gemini-3.1-flash-lite': { inputPerMillion: 0.25, outputPerMillion: 1.5 },
-  'gemini-3-pro-preview': { inputPerMillion: 2.0, outputPerMillion: 12.0 },
-  'gemini-2.5-pro': { inputPerMillion: 1.25, outputPerMillion: 10.0 },
-  'gemini-2.5-flash': { inputPerMillion: 0.3, outputPerMillion: 2.5 },
-  'gemini-2.5-flash-lite': { inputPerMillion: 0.1, outputPerMillion: 0.4 },
-  'gemini-2.0-flash': { inputPerMillion: 0.1, outputPerMillion: 0.4 },
-  'gemini-2.0-flash-lite': { inputPerMillion: 0.075, outputPerMillion: 0.3 },
-  'claude-opus-4-8': { inputPerMillion: 15.0, outputPerMillion: 75.0 },
-  'claude-sonnet-4-6': { inputPerMillion: 3.0, outputPerMillion: 15.0 },
-  'claude-haiku-4-5-20251001': { inputPerMillion: 0.8, outputPerMillion: 4.0 },
+  'claude-haiku-5-5': { inputPerMillion: 0.1, outputPerMillion: 0.5 },
+  'claude-sonnet-5-5': { inputPerMillion: 2.0, outputPerMillion: 10.0 },
 }
 
 /** Resolve a model's price; `undefined` (not in table) and `null` both → no price. */
@@ -68,30 +58,17 @@ function priceFor(model: string | undefined): ModelPrice | null {
 
 /**
  * Prompt-cache discount multipliers (C39) — the fraction of the input rate
- * billed for tokens served from the provider's implicit cache. Keyed by model
- * id exactly like the pricing table above; **0.25 for Gemini implicit cache**
- * (Google's published implicit-cache discount). Non-Gemini models make no
- * cache-control calls this phase, so they always report `tokens_cached = 0`
- * and never reach a discount entry.
+ * billed for tokens served from the prompt cache (router0 reports them as
+ * `usage.prompt_tokens_details.cached_tokens`). Keyed by model id exactly like
+ * the pricing table above: Anthropic's published cache-read rates are 0.1x the
+ * input rate for Claude Haiku 5.5 and 0.05x for Claude Sonnet 5.5.
  *
- * Documented assumption (spec/capabilities/prompt-cache-accounting.md): a
- * Settings field for this multiplier is deferred until a second provider
- * actually reports cached tokens — until then this constant is the whole
- * requirement. The discount is model-keyed and independent of whether the
- * rate comes from this file's table or the user-configured Settings price.
+ * The discount is model-keyed and independent of whether the rate comes from
+ * this file's table or the user-configured Settings price.
  */
-const GEMINI_IMPLICIT_CACHE_DISCOUNT = 0.25
-
 const CACHE_DISCOUNT_BY_MODEL: Record<string, number> = {
-  'gemini-3.5-flash': GEMINI_IMPLICIT_CACHE_DISCOUNT,
-  'gemini-3.1-pro-preview': GEMINI_IMPLICIT_CACHE_DISCOUNT,
-  'gemini-3.1-flash-lite': GEMINI_IMPLICIT_CACHE_DISCOUNT,
-  'gemini-3-pro-preview': GEMINI_IMPLICIT_CACHE_DISCOUNT,
-  'gemini-2.5-pro': GEMINI_IMPLICIT_CACHE_DISCOUNT,
-  'gemini-2.5-flash': GEMINI_IMPLICIT_CACHE_DISCOUNT,
-  'gemini-2.5-flash-lite': GEMINI_IMPLICIT_CACHE_DISCOUNT,
-  'gemini-2.0-flash': GEMINI_IMPLICIT_CACHE_DISCOUNT,
-  'gemini-2.0-flash-lite': GEMINI_IMPLICIT_CACHE_DISCOUNT,
+  'claude-haiku-5-5': 0.1,
+  'claude-sonnet-5-5': 0.05,
 }
 
 /**

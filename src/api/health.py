@@ -6,22 +6,39 @@ from config.settings import get_settings
 router = APIRouter()
 
 
-def _provider_and_model() -> tuple[str, str]:
+def _llm_status() -> dict:
     """Resolve the active LLM provider + model for the UI.
 
-    Wrapped so a provider-init issue never 500s `/health` — any exception falls
-    back to `stub` (the offline default) with an empty model.
+    Never 500s `/health`: with no provider configured (or any init issue) it
+    reports `provider="none"`, `llm_configured=false` and the reason.
     """
+    from llm.client import LLM_NOT_CONFIGURED_MESSAGE, NOT_CONFIGURED, LLMClient
+
     try:
-        from llm.client import LLMClient
         client = LLMClient()
-        return client.provider, client.model
-    except Exception:
-        return "stub", ""
+        return {
+            "provider": client.provider,
+            "model": client.model,
+            "llm_configured": True,
+            "llm_error": None,
+        }
+    except Exception as exc:  # noqa: BLE001 — health must stay 200
+        from llm.client import LLMNotConfiguredError
+
+        message = (
+            LLM_NOT_CONFIGURED_MESSAGE
+            if isinstance(exc, LLMNotConfiguredError)
+            else f"LLM unavailable: {exc}"
+        )
+        return {
+            "provider": NOT_CONFIGURED,
+            "model": "",
+            "llm_configured": False,
+            "llm_error": message,
+        }
 
 
 @router.get("/health")
 def health() -> dict:
-    provider, model = _provider_and_model()
     version = get_settings().git_sha[:7]
-    return ok({"status": "ok", "provider": provider, "model": model, "version": version})
+    return ok({"status": "ok", **_llm_status(), "version": version})

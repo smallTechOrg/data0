@@ -13,28 +13,13 @@ interface ModelEntry {
 }
 
 /**
- * Known models with verified / published pricing (USD per 1M tokens).
- *
- * Gemini rates are Google's official published list prices as of June 2026
- * (ai.google.dev/gemini-api/docs/pricing). Models with tiered pricing by
- * prompt length (3.1 Pro, 2.5 Pro) use the standard ≤200k-token tier here;
- * the cost display is an estimate, not a billing-accurate calculator.
+ * Models available through router0 (USD per 1M tokens). Rates are Anthropic's
+ * published list prices; Claude Haiku 5.5's rate is its <=100K-token-prompt
+ * tier. The cost display is an estimate, not a billing-accurate calculator.
  */
 const LLM_MODELS: ModelEntry[] = [
-  // ── Gemini (newest first; 3.1 Flash Lite is the app default) ─────────────
-  { value: 'gemini-3.5-flash',         label: 'Gemini 3.5 Flash',         input: 1.50,  output: 9.00  },
-  { value: 'gemini-3.1-pro-preview',   label: 'Gemini 3.1 Pro',           input: 2.00,  output: 12.00 },
-  { value: 'gemini-3.1-flash-lite',    label: 'Gemini 3.1 Flash Lite (default)', input: 0.25, output: 1.50 },
-  { value: 'gemini-3-pro-preview',     label: 'Gemini 3 Pro',             input: 2.00,  output: 12.00 },
-  { value: 'gemini-2.5-pro',           label: 'Gemini 2.5 Pro',           input: 1.25,  output: 10.00 },
-  { value: 'gemini-2.5-flash',         label: 'Gemini 2.5 Flash',         input: 0.30,  output: 2.50  },
-  { value: 'gemini-2.5-flash-lite',    label: 'Gemini 2.5 Flash Lite',    input: 0.10,  output: 0.40  },
-  { value: 'gemini-2.0-flash',         label: 'Gemini 2.0 Flash (legacy)', input: 0.10, output: 0.40  },
-  { value: 'gemini-2.0-flash-lite',    label: 'Gemini 2.0 Flash Lite (legacy)', input: 0.075, output: 0.30 },
-  // ── Claude (Anthropic provider) ─────────────────────────────────────────
-  { value: 'claude-opus-4-8',           label: 'Claude Opus 4.8',          input: 15.00, output: 75.00 },
-  { value: 'claude-sonnet-4-6',         label: 'Claude Sonnet 4.6',        input: 3.00,  output: 15.00 },
-  { value: 'claude-haiku-4-5-20251001', label: 'Claude Haiku 4.5',         input: 0.80,  output: 4.00  },
+  { value: 'claude-haiku-5-5',  label: 'Claude Haiku 5.5 (default)', input: 0.10, output: 0.50 },
+  { value: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5',          input: 2.00, output: 10.00 },
 ]
 
 const PRICE_LOOKUP: Record<string, { input: number; output: number }> = {}
@@ -115,12 +100,7 @@ export function SettingsPanelView({
               className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="">Default (env)</option>
-              <optgroup label="Gemini">
-                {models.filter(m => m.value.startsWith('gemini')).map(m => (
-                  <option key={m.value} value={m.value}>{m.label}</option>
-                ))}
-              </optgroup>
-              <optgroup label="Claude (Anthropic)">
+              <optgroup label="Claude (via router0)">
                 {models.filter(m => m.value.startsWith('claude')).map(m => (
                   <option key={m.value} value={m.value}>{m.label}</option>
                 ))}

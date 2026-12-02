@@ -204,9 +204,9 @@ Changes:
 ┌──────────────────────────────┐
 │ 📊 Token usage               │  (text-sm font-semibold)
 │ ─────────────────────────────│
-│ GEMINI-3.1-FLASH-LITE        │  (text-xs font-bold)
+│ CLAUDE-HAIKU-5-5             │  (text-xs font-bold)
 │                              │
-│ Provider/mode: gemini        │  (text-xs text-gray-500)
+│ Provider/mode: router0       │  (text-xs text-gray-500)
 │ Last query: 1,234 / 567      │  (text-xs)
 │ Today: 12,345 / 6,789 / 5    │  (text-xs)
 └──────────────────────────────┘
@@ -217,9 +217,9 @@ Changes:
 ┌──────────────────────────────┐
 │ 📊 Token Usage               │  (text-lg font-bold)
 │ ─────────────────────────────│
-│ GEMINI-3.1-FLASH-LITE        │  (text-xs font-bold uppercase)
+│ CLAUDE-HAIKU-5-5             │  (text-xs font-bold uppercase)
 │                              │
-│ Provider / mode: gemini      │  (text-xs text-gray-600)
+│ Provider / mode: router0     │  (text-xs text-gray-600)
 │ Last query (in / out)        │  (text-xs text-gray-600)
 │    1,234 / 567               │  (text-sm font-600 text-gray-900)
 │ Today (in / out / queries)   │  (text-xs text-gray-600)

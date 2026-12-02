@@ -1,6 +1,6 @@
 """Offline/mocked unit tests for the C36 connector seam (`src/connectors/`).
 
-Zero network, zero real Postgres server, zero `AGENT_GEMINI_API_KEY` — every
+Zero network, zero real Postgres server, zero `AGENT_ROUTER0_API_KEY` — every
 `psycopg2` call is mocked/faked. Covers: registry dispatch, `DatasetURI`
 credential scrubbing, `PostgresConnector.connection_check` (success/failure/
 timeout), `discover_tables` shape, `pull_table` row-cap behavior, and

@@ -1,6 +1,6 @@
-"""Real-Gemini E2E for inline ECharts chart capture (C4, slice-4a).
+"""Real-LLM E2E for inline ECharts chart capture (C4, slice-4a).
 
-Requires `AGENT_GEMINI_API_KEY` in `.env` (auto-detect selects the real Gemini
+Requires `AGENT_ROUTER0_API_KEY` in `.env` (auto-detect selects router0
 provider). The agent is asked to PLOT a clearly-chartable column via the
 `echart(...)` helper; `execute_action` must capture the resulting ECharts `option`
 dict as JSON into `result["charts"]`.
@@ -67,7 +67,7 @@ def _make_dataset(uploads_dir, filename: str, df: pd.DataFrame) -> str:
 
 
 @pytest.mark.usefixtures("_require_llm_key")
-def test_real_gemini_captures_an_echart_chart(uploads_dir):
+def test_real_llm_captures_an_echart_chart(uploads_dir):
     """Ask the real model to chart a chartable column via echart(...) -> an ECharts
     option JSON (with a `series` key) is captured in result["charts"]."""
     rng = np.random.default_rng(42)

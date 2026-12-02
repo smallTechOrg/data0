@@ -6,29 +6,23 @@ export const Settings = () => (
   <SettingsPanelView
     open={true}
     form={{
-      llm_model: 'gemini-3.1-flash-lite',
+      llm_model: 'claude-haiku-5-5',
       max_iterations: '12',
-      price_input_per_million: '0.25',
-      price_output_per_million: '1.50',
+      price_input_per_million: '0.10',
+      price_output_per_million: '0.50',
     }}
     models={[
       {
-        value: 'gemini-3.1-flash-lite',
-        label: 'Gemini 3.1 Flash Lite (default)',
-        input: 0.25,
-        output: 1.5,
+        value: 'claude-haiku-5-5',
+        label: 'Claude Haiku 5.5 (default)',
+        input: 0.1,
+        output: 0.5,
       },
       {
-        value: 'gemini-2.5-pro',
-        label: 'Gemini 2.5 Pro',
-        input: 1.25,
+        value: 'claude-sonnet-5-5',
+        label: 'Claude Sonnet 5.5',
+        input: 2,
         output: 10,
-      },
-      {
-        value: 'claude-haiku-4-5-20251001',
-        label: 'Claude Haiku 4.5',
-        input: 0.8,
-        output: 4,
       },
     ]}
     saving={false}

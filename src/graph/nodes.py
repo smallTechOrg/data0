@@ -667,7 +667,7 @@ def _extract_code(text: str) -> str:
     """Pull the runnable pandas code out of a planner reply.
 
     The plan prompt asks for a single BARE expression, and capable models comply
-    (so the reply IS the code). But some models (e.g. gemini-2.5-flash-lite) add
+    (so the reply IS the code). But some models add
     reasoning prose and wrap the code in a ```python fence. Passing that prose to
     eval() raises spurious SyntaxErrors — an apostrophe in "turn's" reads as an
     unterminated string literal — so the model's actual code never runs.

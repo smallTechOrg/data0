@@ -13,7 +13,7 @@ the deterministic contract WITHOUT asserting any LLM-generated CONTENT:
   update; a broken `code` -> 422.
 - POST /datasets/{id}/describe: sets `auto_notes_status="pending"`; 404 missing.
 
-The real-Gemini CONTENT gate lives in tests/integration/test_clean_real.py and
+The real-LLM CONTENT gate lives in tests/integration/test_clean_real.py and
 tests/integration/test_describe_real.py.
 """
 from __future__ import annotations

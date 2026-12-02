@@ -17,14 +17,14 @@ type Tab = 'analyse' | 'database'
  * A single blue header bar holds the app name + thin tagline, the Database
  * (default) / Analyse tabs as inline pill buttons (active = filled white,
  * inactive = translucent), and the Live badge + "Project notes" button on the
- * right; the conditional yellow stub-mode banner sits above it. Below the bar is
- * the responsive panel layout for the active tab.
+ * right; the conditional LLM-status banner (red: not configured, yellow: stub)
+ * sits above it. Below the bar is the responsive panel layout for the active tab.
  *
  * Database is the landing tab because data management (upload, tables, schema)
  * lives there — a fresh load should put the user where they add data first.
  *
- * Health is fetched once on mount: its `provider` drives the stub banner (shown
- * only in stub mode) and a subtle "live" indicator when a real provider is set.
+ * Health is fetched once on mount: its `provider` drives the LLM-status banner
+ * (`none` / `stub`) and a subtle "live" indicator when a real provider is set.
  * The Database tab and the Project-notes button remain labelled stubs in Phase 2.
  */
 export function AppShell() {
@@ -77,11 +77,11 @@ export function AppShell() {
     refreshHealth()
   }, [refreshHealth])
 
-  const isLive = provider === 'gemini' || provider === 'openrouter' || provider === 'anthropic'
+  const isLive = provider === 'router0' || provider === 'anthropic'
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Stub-mode banner — shown only when the backend runs without an LLM key. */}
+      {/* LLM-status banner — red when no LLM is configured, yellow in explicit stub mode. */}
       <StubBanner provider={provider} />
 
       {/* Header — solid indigo bar: title (left), pill tabs (inline), and the

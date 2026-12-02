@@ -1,6 +1,6 @@
 """Provider contract.
 
-Every LLM provider (gemini / openrouter / stub / anthropic) implements this
+Every LLM provider (router0 / anthropic / stub) implements this
 single uniform interface. `LLMClient` is the only caller; no graph node ever
 touches a provider SDK directly.
 """
@@ -13,15 +13,14 @@ class LLMResponse(NamedTuple):
     """A model reply plus REAL provider token usage.
 
     `tokens_input` / `tokens_output` are the provider's actual counts when it
-    reports them (Gemini `usage_metadata`, Anthropic `usage`, OpenRouter
-    `usage`), else `0` — callers fall back to a `chars/4` estimate only when a
+    reports them (router0's OpenAI-style `usage`, Anthropic `usage`), else `0` — callers fall back to a `chars/4` estimate only when a
     provider reports nothing.
 
     `tokens_cached` (C39) is how many of `tokens_input` were served from the
     provider's prompt cache (a SUBSET counted at full value in `tokens_input`,
-    never additional tokens). Gemini reads `usage_metadata.
-    cached_content_token_count`; anthropic/openrouter/stub make no
-    cache-control calls, so the default `0` is honest for them — and unlike
+    never additional tokens). router0 reads `usage.prompt_tokens_details.
+    cached_tokens` when present; anthropic/stub make no cache-control calls,
+    so the default `0` is honest for them — and unlike
     `tokens_input` there is NO estimation fallback: unreported cached is `0`.
     """
 

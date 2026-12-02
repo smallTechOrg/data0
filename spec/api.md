@@ -11,7 +11,7 @@ REST over HTTP, served single-origin by FastAPI on port 8001. The built Next.js 
 ## Endpoints / Commands
 
 ### `GET /health`
-Returns `ok({status:"ok", provider:"<gemini|openrouter|stub|anthropic>", model:"<active-model-id>"})`. The `provider` field drives the UI stub banner; `model` is the model id the active provider will actually call (resolved via `LLMClient`) and drives the header "Live · &lt;model&gt;" badge. A provider-init failure falls back to `provider:"stub"` with `model:""`. Always 200.
+Returns `ok({status:"ok", provider:"<router0|anthropic|stub|none>", model:"<active-model-id>", llm_configured:<bool>, llm_error:<string|null>, version:"<git-sha7>"})`. `provider:"none"` + `llm_configured:false` + `llm_error:"LLM not configured: set AGENT_ROUTER0_API_KEY"` (and `model:""`) when no LLM is configured — the app is up, LLM features are disabled. The `provider` field drives the UI banners (red not-configured banner for `none`, yellow stub banner for `stub`); `model` is the model id the active provider will actually call (resolved via `LLMClient`) and drives the header "Live · &lt;model&gt;" badge. **Always 200** — a provider-init failure never 500s health.
 
 ### `GET /` and `/app`
 The single-origin Next.js UI (static mount). Server starts API-only if `frontend/out/` is absent.
@@ -100,7 +100,7 @@ Body `{context}` (≤4000). **400** `context_too_long` / **404** missing.
 > Sending `{"context": ""}` or `{"context": null}` clears the field to `null` in the DB; callers reading back the dataset will receive `context: null`, not `""`.
 
 ### `POST /datasets/{id}/describe`
-C30 trigger: set `auto_notes_status=pending`, generate notes async. **404** missing.
+C30 trigger: set `auto_notes_status=pending`, generate notes async. **404** missing / **503** `llm_not_configured`.
 
 ### `POST /datasets/{id}/re-derive`
 C25 re-run `derivation_code` vs current parents; clears `stale`. **400** `not_derived` / **404** `parent_not_found` / **400** `re_derive_error`.
@@ -108,7 +108,7 @@ C25 re-run `derivation_code` vs current parents; clears `stale`. **400** `not_de
 > On success, both `created_at` and `updated_at` on the derived dataset are reset to the current time. This is the mechanism that clears the staleness condition: a dataset is considered stale when `parent.updated_at > derived.created_at`, so resetting `created_at` after a successful re-derive makes the derived dataset current again.
 
 ### `POST /datasets/{id}/clean`
-C24 NL cleaning PREVIEW: LLM generates pandas code, run on a copy, return `{code, before/after row+col counts, previews}`. **422** on clean exec error. **404** missing.
+C24 NL cleaning PREVIEW: LLM generates pandas code, run on a copy, return `{code, before/after row+col counts, previews}`. **422** on clean exec error. **404** missing / **503** `llm_not_configured`.
 
 ### `POST /datasets/{id}/clean/apply`
 C24 apply code in place; rewrite CSV + Parquet, update counts. **422** exec error / **404** missing.
@@ -126,7 +126,7 @@ Dataset selection is AGENT-DRIVEN: every `/ask` hands the agent a metadata-only 
  "prompt_breakdown":{...},"duration_ms":4210,"fast_mode":false}
 ```
 
-> **`tokens_cached` field (C39, Phase 14):** an integer — how many of the run's cumulative `tokens_input` were served from the provider's prompt cache (Gemini `usage_metadata.cached_content_token_count`, accumulated at the same sites as `tokens_input`; the `generate_suggestions` call is deliberately excluded — documented scope bound in `spec/capabilities/prompt-cache-accounting.md`). Invariant: `0 ≤ tokens_cached ≤ tokens_input`. Cached tokens are a SUBSET of `tokens_input` counted at full value — they never reduce `tokens_input`, `prompt_breakdown`, or its exact-sum invariant; they only feed the frontend's discounted cost formula and the "X of Y from cache" line. `0` on a cold single-iteration run, on stub/anthropic/openrouter runs, and on all pre-Phase-14 rows — expected, never an error. NOT a key inside `prompt_breakdown` (payload-level only).
+> **`tokens_cached` field (C39, Phase 14):** an integer — how many of the run's cumulative `tokens_input` were served from the provider's prompt cache (router0's OpenAI-style `usage.prompt_tokens_details.cached_tokens`, accumulated at the same sites as `tokens_input`; the `generate_suggestions` call is deliberately excluded — documented scope bound in `spec/capabilities/prompt-cache-accounting.md`). Invariant: `0 ≤ tokens_cached ≤ tokens_input`. Cached tokens are a SUBSET of `tokens_input` counted at full value — they never reduce `tokens_input`, `prompt_breakdown`, or its exact-sum invariant; they only feed the frontend's discounted cost formula and the "X of Y from cache" line. `0` on a cold single-iteration run, on stub/anthropic runs, when router0 reports no cached tokens, and on all pre-Phase-14 rows — expected, never an error. NOT a key inside `prompt_breakdown` (payload-level only).
 
 > **`fast_mode` field (C35, request + response):** a boolean, default `false`. When `true` on the request, the run applies a tighter per-request `max_iterations` (`5`, overriding the settings/DB value), SKIPS the C26 pre-flight clarification call outright (no clarifying-question roundtrip, regardless of first-turn status), SKIPS `generate_suggestions` (`suggested_questions` is always `[]`), truncates each `action_history` step's stored `result` to ~500 chars before it re-enters later prompts, adds a prompt-level brevity instruction (no hard output-token cap), and disables the forced-chart-retry guardrail (a chart is still rendered if the model produces one within the tighter budget, but no extra iteration is forced to get one). It never changes model/provider selection (that remains Settings-owned) and is never a settings/DB default applied to future requests — each `/ask` call states its own `fast_mode`. The response echoes the `fast_mode` value that was actually applied; the completed run's value is ALSO persisted on `query_runs.fast_mode` and returned per turn by `GET /sessions/{id}` (see the Turn payload note above), purely so the UI badge survives reload — see `spec/capabilities/fast-mode.md` → "Persistence Amendment".
 
@@ -146,6 +146,9 @@ Dataset selection is AGENT-DRIVEN: every `/ask` hands the agent a metadata-only 
 |--------|-----------|
 | 404 | dataset or session not found |
 | 400 | empty question / session mismatch / >20 turns / no datasets uploaded |
+| 503 | `llm_not_configured` — no LLM provider configured (checked before any session/run is created) |
+
+> **LLM not configured (503):** when no LLM provider is configured (no `AGENT_ROUTER0_API_KEY`, see `GET /health` `llm_configured`), this endpoint returns **503** `{"detail":{"code":"llm_not_configured","message":"LLM not configured: set AGENT_ROUTER0_API_KEY"}}` before doing any work.
 
 ### `GET /suggestions/starters`
 C37 (Phase 10) session-start starter questions — the "Try asking:" chips shown when the Analyse conversation is empty. Served by a NEW `src/api/suggestions.py` router (registered in `create_app()`). Takes NO parameters and requires NO session — the chips seed the composer before any session exists (a session is only created by the eventual `POST /ask`). Builds a **metadata-only** catalog of ALL workspace datasets (`columns_json` + compressed `context_facts` notes — no DataFrame/file reads, mirroring how `setup` builds the agent's catalog) and makes ONE `LLMClient` call (tag `<node:suggest>`, same JSON-array reply grammar as follow-up suggestions — see `spec/capabilities/suggested-questions.md`). Returns:
@@ -154,7 +157,7 @@ C37 (Phase 10) session-start starter questions — the "Try asking:" chips shown
 {"questions": ["...", "...", "..."]}
 ```
 
-`questions` is 0–3 strings. **Always 200, never a 5xx:** an empty workspace short-circuits to `{questions: []}` before any LLM call; an LLM error, an unparseable reply, or the offline stub provider (whose `<node:suggest>` branch returns `[]`) also yield `{questions: []}` — the UI hides the block on an empty list. Not Fast-Mode-gated (starters precede any query, and `fast_mode` is a per-`/ask` flag). The call belongs to no run, so its tokens are not attributed to `query_runs` / `GET /stats/daily` (documented, accepted gap).
+`questions` is 0–3 strings. **Always 200, never a 5xx:** an empty workspace short-circuits to `{questions: []}` before any LLM call; an LLM error, the LLM being not configured, an unparseable reply, or the offline stub provider (whose `<node:suggest>` branch returns `[]`) also yield `{questions: []}` — the UI hides the block on an empty list. Not Fast-Mode-gated (starters precede any query, and `fast_mode` is a per-`/ask` flag). The call belongs to no run, so its tokens are not attributed to `query_runs` / `GET /stats/daily` (documented, accepted gap).
 
 ### `GET /sessions`
 All sessions, most-recently-updated first; each with `turn_count`, `first_question`. Always 200.
@@ -202,7 +205,7 @@ Cooperatively cancel an in-flight run — the UI **Stop** button. Flags the run 
 > **`last_tokens_input` / `last_tokens_output`:** integers — the latest completed run's input and output tokens. `last_tokens_input` is an explicit alias of `last_prompt_tokens`; `last_tokens_output` is the latest run's output tokens. The TokenWidget uses both to repopulate the "Last query (In / Out)" row after a reload/resume (when the live in-memory counts are gone). Each `0` when there are no completed runs today.
 
 ### `GET /memory` and `PATCH /memory`
-Read / replace the global persistent memory text; PATCH triggers C31 compression. Memory is injected into every `plan_action` prompt as authoritative — `get_memory_block()` injects the compressed facts ONLY once they exist, falling back to the raw text only when there are no facts yet (never both, to avoid resending raw text plus a summary of it on every ReAct iteration). Always 200 on read; PATCH **400** if the body is invalid, or if `global_memory` exceeds 4000 characters (mirrors the dataset context-note cap).
+Read / replace the global persistent memory text; PATCH triggers C31 compression (with no LLM configured the text is still saved and facts are `[]`). Memory is injected into every `plan_action` prompt as authoritative — `get_memory_block()` injects the compressed facts ONLY once they exist, falling back to the raw text only when there are no facts yet (never both, to avoid resending raw text plus a summary of it on every ReAct iteration). Always 200 on read; PATCH **400** if the body is invalid, or if `global_memory` exceeds 4000 characters (mirrors the dataset context-note cap).
 
 ### `GET /settings`
 Returns the current runtime settings as key/value pairs. Always 200.
@@ -210,16 +213,16 @@ Returns the current runtime settings as key/value pairs. Always 200.
 ```json
 {
   "data": {
-    "llm_model": "gemini-3.1-flash-lite",
+    "llm_model": "claude-haiku-5-5",
     "max_iterations": "10",
-    "price_input_per_million": "0.25",
-    "price_output_per_million": "1.50"
+    "price_input_per_million": "0.10",
+    "price_output_per_million": "0.50"
   },
   "error": null
 }
 ```
 
-> **Bare model IDs:** `llm_model` is stored and consumed as a BARE model id (e.g. `gemini-3.1-flash-lite`, `gemini-2.5-flash`) — no provider prefix. The same bare id is what the Settings dropdown writes, what the stats `_CONTEXT_LIMITS` table keys on, and what the provider passes to its SDK.
+> **Bare model IDs:** `llm_model` is stored and consumed as a BARE model id (e.g. `claude-haiku-5-5`, `claude-sonnet-5-5`) — no provider prefix. The same bare id is what the Settings dropdown writes, what the stats `_CONTEXT_LIMITS` table keys on, and what the provider sends as `model` to router0.
 
 All four values are stored as strings in the `settings` table (or `null` if that key has never been set, in which case the server falls back to the env/default for that setting).
 
@@ -238,10 +241,10 @@ Updates one or more settings fields. Only fields present in the request body are
 
 ```json
 {
-  "llm_model": "gemini-2.5-flash-lite",
+  "llm_model": "claude-sonnet-5-5",
   "max_iterations": "5",
-  "price_input_per_million": "0.10",
-  "price_output_per_million": "0.40"
+  "price_input_per_million": "2.00",
+  "price_output_per_million": "10.00"
 }
 ```
 

@@ -12,7 +12,6 @@ dependencies = [
     "anthropic>=0.28",
     "structlog>=24.1",
     "langgraph>=0.1",
-    "google-genai>=2.9.0",
     "pandas>=2.2",
     "numpy>=1.26",
     "pyarrow>=16",

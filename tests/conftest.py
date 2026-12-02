@@ -55,13 +55,19 @@ def _isolated_db(tmp_path, monkeypatch):
 
 @pytest.fixture
 def _require_llm_key():
-    """Skip if no LLM provider key is set — Anthropic, Gemini, or OpenRouter."""
-    from config.settings import get_settings
-    s = get_settings()
-    if not s.anthropic_api_key and not s.gemini_api_key and not s.openrouter_api_key:
+    """Skip unless a real LLM is configured — router0 (or Anthropic direct).
+
+    The offline stub never counts: real-key suites skip cleanly without a key.
+    """
+    from llm.client import resolve_provider_name
+    try:
+        provider = resolve_provider_name()
+    except RuntimeError:
+        provider = "none"
+    if provider not in ("router0", "anthropic"):
         pytest.skip(
-            "No LLM key set in .env (AGENT_ANTHROPIC_API_KEY, "
-            "AGENT_GEMINI_API_KEY, or AGENT_OPENROUTER_API_KEY)"
+            "No real LLM configured — set AGENT_ROUTER0_API_KEY in .env "
+            "(or AGENT_ANTHROPIC_API_KEY)"
         )
 
 

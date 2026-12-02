@@ -142,9 +142,9 @@ This document outlines:
 │ ──────────────────────────────────────────────── │
 │ 📊 Token usage          (indigo-100 badge)     │
 │ ──────────────────────────────────────────────── │
-│ Model: GEMINI-3.1-FLASH-LITE                    │
+│ Model: CLAUDE-HAIKU-5-5                         │
 │                                                 │
-│ Provider/mode: gemini (text-slate-700)          │
+│ Provider/mode: router0 (text-slate-700)         │
 │ Last query: 1,234 / 567 (text-slate-900)        │
 │ Today: 12,345 / 6,789 / 5 (text-slate-900)      │
 │                                                 │
@@ -182,9 +182,9 @@ This document outlines:
 │ ──────────────────────────────────────────────── │
 │ 📊 Token usage          (indigo-950 badge)     │
 │ ──────────────────────────────────────────────── │
-│ Model: GEMINI-3.1-FLASH-LITE                    │
+│ Model: CLAUDE-HAIKU-5-5                         │
 │                                                 │
-│ Provider/mode: gemini (text-slate-400)          │
+│ Provider/mode: router0 (text-slate-400)         │
 │ Last query: 1,234 / 567 (text-slate-100)        │
 │ Today: 12,345 / 6,789 / 5 (text-slate-100)      │
 │                                                 │

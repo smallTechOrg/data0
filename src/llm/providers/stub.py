@@ -1,7 +1,8 @@
 """Offline stub provider.
 
-Auto-engages when no LLM key is configured so the whole app is usable with
-zero API keys and zero network I/O. It branches **only** on the injected node
+Engages ONLY when `AGENT_LLM_PROVIDER=stub` is set explicitly (tests and
+offline local dev) — zero API keys, zero network I/O. It is never auto-selected,
+so a production deploy without a key is disabled, not faked. It branches **only** on the injected node
 tag found in the prompt text (`<node:plan>`, `<node:finalize>`, ...), never on
 prose keywords. The tag table is the contract in
 `spec/agent.md` -> "## Stub provider node-tag branching".
@@ -16,7 +17,7 @@ from llm.providers.base import LLMResponse
 # for later <node:plan> calls. Kept plain so the app renders something sensible.
 _FINALIZE_SUMMARY = (
     "[stub] Based on the available data, here is a best-effort summary. "
-    "Set AGENT_GEMINI_API_KEY in .env for a real analysis."
+    "Set AGENT_ROUTER0_API_KEY in .env for a real analysis."
 )
 
 # 1st-call action for <node:plan>: a bare pandas expression execute_action runs.
@@ -74,7 +75,7 @@ class StubProvider:
         if markers >= 1:
             return (
                 "FINAL ANSWER: [stub] Here is a best-effort summary based on the "
-                "computed result above. Set AGENT_GEMINI_API_KEY in .env for a "
+                "computed result above. Set AGENT_ROUTER0_API_KEY in .env for a "
                 "real analysis."
             )
         return _PLAN_FIRST_ACTION
