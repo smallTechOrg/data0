@@ -23,9 +23,8 @@ from graph.nodes import _wants_chart
 def _force_stub_provider(monkeypatch):
     """Drive every test here through the offline stub provider."""
     monkeypatch.setenv("AGENT_LLM_PROVIDER", "stub")
-    monkeypatch.delenv("AGENT_GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("AGENT_ROUTER0_API_KEY", raising=False)
     monkeypatch.delenv("AGENT_ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.delenv("AGENT_OPENROUTER_API_KEY", raising=False)
 
 
 def _make_dataset(uploads_dir, filename: str = "sales.csv") -> str:

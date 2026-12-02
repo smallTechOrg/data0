@@ -1,9 +1,9 @@
-"""Real-Gemini integration test for C38 multi-sheet Excel import (SCOPED).
+"""Real-LLM integration test for C38 multi-sheet Excel import (SCOPED).
 
 Requires an LLM key in `.env` (skips otherwise). Deliberately ONE upload ->
 ONE sheet import -> ONE real `/ask` round-trip, proving an imported sheet
 behaves exactly like an uploaded CSV downstream (agent catalog, lazy load,
-real analysis). Scoped because the Gemini key is free-tier quota-constrained
+real analysis). Scoped to keep real-key spend low
 (spec/roadmap.md Phase 12 gate) — qa-auditor runs this exactly once.
 """
 import io

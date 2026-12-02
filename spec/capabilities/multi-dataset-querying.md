@@ -21,5 +21,5 @@ None beyond the ReAct loop.
 - Selection is agent-driven (C19): the agent picks which catalog datasets to load — nothing is client-scoped.
 
 ## Success Criteria
-- [ ] A question that joins/compares two datasets returns a correct answer referencing both (real Gemini).
+- [ ] A question that joins/compares two datasets returns a correct answer referencing both (real LLM).
 - [ ] `df1` and `df2` (and stem aliases) are available in the sandbox.

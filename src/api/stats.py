@@ -1,7 +1,7 @@
 """`GET /stats/daily` — today's token + query usage (Phase 2).
 
 Aggregates `completed` `query_runs` created on the server-local day. The active
-model comes from settings (default `gemini-3.1-flash-lite`); `context_limit` is
+model comes from settings (default `claude-haiku-5-5`); `context_limit` is
 looked up from a small hard-coded table (unknown model -> 128000). Always 200.
 """
 from __future__ import annotations
@@ -19,24 +19,13 @@ from db.session import get_session
 
 router = APIRouter()
 
-_DEFAULT_MODEL = "gemini-3.1-flash-lite"
+_DEFAULT_MODEL = "claude-haiku-5-5"
 
-# Approximate input context windows per model (tokens). Unknown -> 128000.
+# Input context windows per model (tokens) — the router0 Claude models offered
+# in Settings. Unknown -> 128000.
 _CONTEXT_LIMITS = {
-    # Gemini (the Settings dropdown options)
-    "gemini-3.5-flash": 1_000_000,
-    "gemini-3.1-pro-preview": 1_000_000,
-    "gemini-3.1-flash-lite": 1_000_000,
-    "gemini-3-pro-preview": 1_000_000,
-    "gemini-2.5-pro": 2_000_000,
-    "gemini-2.5-flash": 1_000_000,
-    "gemini-2.5-flash-lite": 1_000_000,
-    "gemini-2.0-flash": 1_000_000,
-    "gemini-2.0-flash-lite": 1_000_000,
-    # Claude
-    "claude-opus-4-8": 200_000,
-    "claude-sonnet-4-6": 200_000,
-    "claude-haiku-4-5-20251001": 200_000,
+    "claude-haiku-5-5": 1_000_000,
+    "claude-sonnet-5-5": 1_000_000,
 }
 
 

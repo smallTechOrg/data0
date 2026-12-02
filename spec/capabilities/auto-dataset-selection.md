@@ -32,6 +32,6 @@ None specific to selection — the choice is made by the per-iteration `plan_act
 - Stub provider: its first `<node:plan>` action is `df.describe().to_string()`, which loads the first catalog dataset via `df` (recorded in the used-set).
 
 ## Success Criteria
-- [ ] With three datasets and a question about one, the agent loads only the relevant dataset and the run's `dataset_ids_json` contains just that id (real Gemini).
+- [ ] With three datasets and a question about one, the agent loads only the relevant dataset and the run's `dataset_ids_json` contains just that id (real LLM).
 - [ ] The catalog lists every dataset but reads no frames in `setup` (metadata-only).
 - [ ] Deleting a dataset cascades only to runs/sessions that actually loaded it (C15).

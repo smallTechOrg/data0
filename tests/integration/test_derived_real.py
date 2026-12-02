@@ -1,6 +1,6 @@
-"""Real-Gemini integration test for derived-dataset persistence (C25, slice-4a).
+"""Real-LLM integration test for derived-dataset persistence (C25, slice-4a).
 
-Requires `AGENT_GEMINI_API_KEY` in `.env` (auto-detect selects the real Gemini
+Requires `AGENT_ROUTER0_API_KEY` in `.env` (auto-detect selects router0
 provider). The agent is asked to clean the data (drop null rows) and persist it
 with `save_dataset` — the run must register a NEW `origin="derived"` dataset with
 correct lineage (parents, producing run id, derivation code) and write its
@@ -67,7 +67,7 @@ def _make_dataset(uploads_dir, filename: str, df: pd.DataFrame) -> str:
 
 
 @pytest.mark.usefixtures("_require_llm_key")
-def test_real_gemini_save_dataset_registers_derived(uploads_dir):
+def test_real_llm_save_dataset_registers_derived(uploads_dir):
     """Ask the real model to drop null rows and save the result with
     save_dataset -> a NEW derived dataset is registered with full lineage."""
     df = pd.DataFrame(

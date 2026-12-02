@@ -33,7 +33,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from api._common import ok, api_error
+from api._common import ok, api_error, require_llm
 from db.models import ConversationSessionRow, DatasetRow, QueryRunRow
 from db.session import create_db_session, get_session
 from domain.ask import AskRequest
@@ -94,7 +94,7 @@ def _conversation_history(session: Session, session_id: str) -> list[dict]:
     return [{"question": r.question, "answer": r.answer or ""} for r in rows]
 
 
-@router.post("/ask")
+@router.post("/ask", dependencies=[Depends(require_llm)])
 def ask(req: AskRequest, session: Session = Depends(get_session)) -> dict:
     question = (req.question or "").strip()
     if not question:

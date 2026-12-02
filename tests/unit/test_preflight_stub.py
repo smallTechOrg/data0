@@ -6,7 +6,7 @@ on the injected node tags (`<node:clarify>` -> "proceed",
 `<node:suggest>` -> "[]").
 
 These tests verify the stub-mode contract and the deterministic cache behaviour;
-the REAL-Gemini behaviour (a genuine clarifying question) is
+the real-LLM behaviour (a genuine clarifying question) is
 covered by tests/integration/test_preflight_real.py.
 """
 from __future__ import annotations
@@ -25,9 +25,8 @@ from graph.suggestions import generate_suggestions
 def _force_stub_provider(monkeypatch):
     """Make `LLMClient` use the offline stub provider for every test here."""
     monkeypatch.setenv("AGENT_LLM_PROVIDER", "stub")
-    monkeypatch.delenv("AGENT_GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("AGENT_ROUTER0_API_KEY", raising=False)
     monkeypatch.delenv("AGENT_ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.delenv("AGENT_OPENROUTER_API_KEY", raising=False)
 
 
 @pytest.fixture(autouse=True)

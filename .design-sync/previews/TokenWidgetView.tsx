@@ -4,11 +4,11 @@ import { TokenWidgetView } from 'agent-frontend'
 // today's rolling usage against the context limit, and the loaded datasets.
 export const Active = () => (
   <TokenWidgetView
-    provider="gemini"
+    provider="router0"
     lastTokens={{ input: 9982, output: 333 }}
     stats={{
       date: '2026-06-30',
-      model: 'gemini-3.1-flash-lite',
+      model: 'claude-haiku-5-5',
       tokens_input: 74530,
       tokens_output: 2294,
       query_count: 4,
@@ -30,13 +30,13 @@ export const Active = () => (
 // widget shows its error affordance instead of usage numbers.
 export const StatsError = () => (
   <TokenWidgetView
-    provider="anthropic"
+    provider="router0"
     lastTokens={null}
     stats={null}
     statsError="Could not load today's usage stats."
     datasets={[
       { id: 'd1', filename: 'transactions.csv', row_count: 250000, col_count: 12, format: 'csv', origin: 'uploaded' },
     ]}
-    userPrice={{ inputPerMillion: 3.0, outputPerMillion: 15.0 }}
+    userPrice={{ inputPerMillion: 2.0, outputPerMillion: 10.0 }}
   />
 )

@@ -2,7 +2,7 @@
 
 In-memory SQLite (`api_client` fixture) + a fake connector monkeypatched onto
 `api.connections.get_connector` — zero real Postgres server, zero
-`AGENT_GEMINI_API_KEY` (this capability makes no LLM calls at all). Covers the
+`AGENT_ROUTER0_API_KEY` (this capability makes no LLM calls at all). Covers the
 `403 connectors_disabled` gate, the `POST /connections/import` per-table
 partial-failure shape, and the `resync` 400/404 paths, plus a credential-
 hygiene grep of every response body.

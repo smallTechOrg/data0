@@ -15,7 +15,7 @@ Surfaces a SHORT natural-language rationale for each ReAct step — captured inl
 | reasoning (per step) | string | each `query_runs.action_history` entry → `/ask` response → `StepsInspector` |
 
 ## External Calls
-None new. The reasoning is emitted by the EXISTING per-step `plan_action` call to the LLM (`LLMClient` → Gemini/stub) — no additional call, no added latency or cost.
+None new. The reasoning is emitted by the EXISTING per-step `plan_action` call to the LLM (`LLMClient` → router0/stub) — no additional call, no added latency or cost.
 
 ## The reply contract (both slices implement THIS, exactly)
 
@@ -42,13 +42,13 @@ This makes the rationale strictly additive: the bare pandas expression `_extract
 - **No DB migration.** `query_runs.action_history` is an existing JSON column; each entry GAINS a `reasoning: str` field. Entries written before this capability (or replies with no `REASONING:` line) read back as `""`.
 - **State unchanged.** Per-step reasoning lives inside `action_history` entries; NO new top-level `AgentState` field is added (entries already carry per-step `action`/`result`/`is_error`).
 - **Execution path preserved.** After the optional `REASONING:` line is removed, the remaining bare expression executes EXACTLY as today — same `action` recorded, same `result`. A reply missing the `REASONING:` line still executes its code.
-- **Stub / offline suite stays green.** The stub's `_plan` first-action output `df.describe().to_string()` has no `REASONING:` line, so it parses to `reasoning=""` + the unchanged expression — the stub needs no change and the existing stub-based unit tests keep passing (real-Gemini replies are where non-empty reasoning appears).
+- **Stub / offline suite stays green.** The stub's `_plan` first-action output `df.describe().to_string()` has no `REASONING:` line, so it parses to `reasoning=""` + the unchanged expression — the stub needs no change and the existing stub-based unit tests keep passing (real-LLM replies are where non-empty reasoning appears).
 - **Frontend graceful absence.** Empty/absent `reasoning` renders nothing; the inspector layout for reasoning-less steps is identical to today.
 
 ## Success Criteria
 - [ ] (unit/stub) A `plan_action` reply of the form `REASONING: <text>\n<expr>` parses to `reasoning="<text>"` on the step AND `action`/`result` identical to running `<expr>` alone (execution unchanged).
 - [ ] (unit/stub) A bare-expression reply (no `REASONING:` line) parses to `reasoning=""` and the unchanged `action`/`result`; the offline `tests/unit/` suite stays fully green (no new failures vs the 213-passing baseline).
-- [ ] (integration, real Gemini) A real `/ask` run records non-empty `reasoning` on at least one `action_history` step.
+- [ ] (integration, real LLM) A real `/ask` run records non-empty `reasoning` on at least one `action_history` step.
 - [ ] (frontend) When a step has non-empty `reasoning`, the Steps inspector shows a short rationale line next to that step's code; when absent/empty it renders nothing and the layout is unchanged.
 
 ## Out of Scope (non-goals)

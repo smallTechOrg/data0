@@ -1,6 +1,6 @@
-"""Real-Gemini integration test for `POST /ask` (single-dataset Q&A).
+"""Real-LLM integration test for `POST /ask` (single-dataset Q&A).
 
-Requires `AGENT_GEMINI_API_KEY` in `.env`. Auto-detect selects the real Gemini
+Requires `AGENT_ROUTER0_API_KEY` in `.env`. Auto-detect selects router0
 provider (no key is forced to stub here). Drives upload -> ask through the
 `api_client` TestClient and asserts on REAL response content: a completed run
 with non-stub prose containing a number, plus recorded steps.
@@ -14,7 +14,7 @@ _NUMERIC_CSV = "value\n10\n20\n30\n40\n50\n"
 
 
 @pytest.mark.usefixtures("_require_llm_key")
-def test_ask_real_gemini_aggregation(api_client):
+def test_ask_real_llm_aggregation(api_client):
     files = {"file": ("numbers.csv", io.BytesIO(_NUMERIC_CSV.encode()), "text/csv")}
     up = api_client.post("/upload", files=files)
     assert up.status_code == 200, up.text

@@ -1,9 +1,9 @@
-"""Real-Gemini golden-path E2E through the FastAPI TestClient.
+"""Real-LLM golden-path E2E through the FastAPI TestClient.
 
 The full single-dataset journey a Phase-2 user takes: health (provider banner) ->
 upload -> datasets list -> ask -> a real answer with content -> runs/current shows
-the completed run. Requires `AGENT_GEMINI_API_KEY` in `.env`; auto-detect selects
-the real Gemini provider. Asserts CONTENT, not just status codes.
+the completed run. Requires `AGENT_ROUTER0_API_KEY` in `.env`; auto-detect selects
+the real LLM provider. Asserts CONTENT, not just status codes.
 """
 import io
 
@@ -15,10 +15,11 @@ _CSV = "region,sales\nnorth,100\nsouth,200\neast,150\nwest,250\n"
 
 @pytest.mark.usefixtures("_require_llm_key")
 def test_golden_path_health_upload_ask(api_client):
-    # 1. health -> provider banner says gemini (key is set)
+    # 1. health -> a real provider is configured (key is set)
     health = api_client.get("/health")
     assert health.status_code == 200
-    assert health.json()["data"]["provider"] == "gemini"
+    assert health.json()["data"]["llm_configured"] is True
+    assert health.json()["data"]["provider"] in ("router0", "anthropic")
 
     # 2. upload a small CSV
     files = {"file": ("sales.csv", io.BytesIO(_CSV.encode()), "text/csv")}

@@ -22,18 +22,18 @@
 
 | Agent / Node | Provider | Model ID | Rationale |
 |-------------|----------|----------|-----------|
-| `plan_action` (per-iteration reasoning) | Gemini | `gemini-3.1-flash-lite` (**verified at Phase 2/3 gate**) | Cheapest fast model that follows the ReAct format; called every iteration, so latency/cost dominate. |
-| `force_finalize` (synthesis) | Gemini | same | One synthesis call; quality-over-cost but the same model is sufficient. |
-| `check_clarification` (C26/C37), `generate_suggestions`, `generate_starter_questions` (C37), `generate_dataset_notes` (C30), `extract_facts` (C31) | Gemini | same | Single-shot helpers outside the graph; same model via `LLMClient`. |
+| `plan_action` (per-iteration reasoning) | router0 (OpenAI-compatible gateway) | `claude-haiku-5-5` (default; `claude-sonnet-5-5` selectable in Settings) | Cheapest fast model that follows the ReAct format; called every iteration, so latency/cost dominate. |
+| `force_finalize` (synthesis) | router0 | same | One synthesis call; quality-over-cost but the same model is sufficient. |
+| `check_clarification` (C26/C37), `generate_suggestions`, `generate_starter_questions` (C37), `generate_dataset_notes` (C30), `extract_facts` (C31) | router0 | same | Single-shot helpers outside the graph; same model via `LLMClient`. |
 
 All calls go through `LLMClient` — **never the provider SDK directly**. The client exposes two methods (both implemented by every provider, contract in `src/llm/providers/base.py`):
 
 - `complete(prompt, *, system=None) -> LLMResponse` — returns the text plus REAL provider-reported token usage (`tokens_input`/`tokens_output` from the provider's usage metadata; `0` when a provider reports none, so the caller falls back to a `chars/4` estimate). The per-iteration `plan_action` and `force_finalize` use `complete()` so the run's token totals are accurate.
 - `call_model(prompt, *, system=None) -> str` — the text-only convenience wrapper over `complete()`. Most graph-adjacent single-shot helpers (`check_clarification`, `generate_dataset_notes`/describe, `extract_facts`/compress, clean) use `call_model`; `generate_suggestions` (and `generate_starter_questions`) use `complete()` directly, because their real provider token usage is added to the run/display totals.
 
-`LLMResponse` is a `NamedTuple(text, tokens_input=0, tokens_output=0, tokens_cached=0)` — `tokens_cached` (C39, Phase 14) is how many of `tokens_input` were served from the provider's prompt cache (Gemini reads `usage_metadata.cached_content_token_count`, absent/None → 0; anthropic/openrouter/stub leave the default 0 — honest, they make no cache-control calls). Provider is auto-detected (Anthropic key → anthropic; else Gemini → gemini; else OpenRouter; else stub). Model override via `AGENT_LLM_MODEL`.
+`LLMResponse` is a `NamedTuple(text, tokens_input=0, tokens_output=0, tokens_cached=0)` — `tokens_cached` (C39, Phase 14) is how many of `tokens_input` were served from the provider's prompt cache (router0 reads the OpenAI-style `usage.prompt_tokens_details.cached_tokens`, absent → 0; anthropic/stub leave the default 0). Provider is auto-detected (router0 key → router0; else Anthropic key → anthropic; else **not configured**); the stub engages only with explicit `AGENT_LLM_PROVIDER=stub`. Model: Settings override → `AGENT_LLM_MODEL` → `claude-haiku-5-5`.
 
-**Fallback behaviour:** No key → stub provider auto-engages (yellow UI banner). A Gemini API/network error inside `execute_action`'s recoverable path or a `plan_action` transient error routes back to `plan_action` to retry the reasoning; a fatal load/setup error routes to `handle_error` (run `failed`, clear message). `force_finalize` falls back to a static best-effort message if its single LLM call fails. This is production resilience — tests call the real Gemini with keys from `.env`.
+**Fallback behaviour:** No key → the LLM is cleanly disabled (`LLMNotConfiguredError`; `/health` `llm_configured:false`, red UI banner, `/ask` returns `503 llm_not_configured` before any run is created) — never canned answers. An LLM API/network error inside `execute_action`'s recoverable path or a `plan_action` transient error routes back to `plan_action` to retry the reasoning; a fatal load/setup error routes to `handle_error` (run `failed`, clear message). `force_finalize` falls back to a static best-effort message if its single LLM call fails. This is production resilience — tests call the real LLM with keys from `.env`.
 
 **Prompt strategy:** System/user split. `plan_action` prompt is assembled from question + `action_history` (Action/Result/Error transcript) + `conversation_history` + `dataset_context` (the metadata-only catalog of ALL datasets — see Pre-flight / setup) + persistent memory, with an injected `<node:plan>` tag. The model must reply either `FINAL ANSWER: <markdown>` or a bare pandas expression to execute; it references datasets by variable name and they load on demand. Helpers (`clarify`, `suggest`, `describe`, `compress`) request structured output (JSON arrays / a single question / plain text) and carry their own `<node:...>` tags where the stub must branch.
 
@@ -225,7 +225,7 @@ The stub provider (offline fallback) branches **only on the injected node tag**,
 | `<node:plan>` missing | `FINAL ANSWER: [stub] Unable to process` |
 | `<node:clarify>` | "proceed" (no clarification in stub mode — and therefore no C37 refined candidates either; the extended reply grammar is a real-model-only path) |
 | `<node:suggest>` | `[]` (serves BOTH callers of this tag: follow-up suggestions and the C37 starters call — offline starters are empty and the UI hides the block) |
-| `<node:describe>` | no branch — falls through to `_PLAN_FALLBACK`; returns `"FINAL ANSWER: [stub] Unable to process"`. `generate_dataset_notes` still sets `auto_notes_status="done"` but stores placeholder text. Real notes require a live Gemini key. |
+| `<node:describe>` | no branch — falls through to `_PLAN_FALLBACK`; returns `"FINAL ANSWER: [stub] Unable to process"`. `generate_dataset_notes` still sets `auto_notes_status="done"` but stores placeholder text. Real notes require a live router0 key. |
 | `<node:compress>` | no branch — falls through to `_PLAN_FALLBACK`; returns non-JSON. `_parse_facts` in both `graph.compress` and `graph.memory` catches the parse failure and returns `[]` gracefully. Used by C31 `extract_facts` (dataset-scoped) and `compress_memory` (global memory). |
 
 ---

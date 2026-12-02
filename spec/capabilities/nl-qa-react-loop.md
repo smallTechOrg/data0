@@ -20,7 +20,7 @@ Answers a plain-English question about a dataset by running a LangGraph ReAct lo
 ## External Calls
 | System | Operation | On Failure |
 |--------|-----------|------------|
-| LLM (Gemini/stub) via `LLMClient` | reason → next pandas action or FINAL ANSWER | recoverable error → retry plan; fatal → handle_error |
+| LLM (router0/stub) via `LLMClient` | reason → next pandas action or FINAL ANSWER | recoverable error → retry plan; fatal → handle_error |
 | pandas sandbox | eval the action | record step error → loop back to plan |
 
 ## Business Rules
@@ -30,7 +30,7 @@ Answers a plain-English question about a dataset by running a LangGraph ReAct lo
 - Full graph spec in `spec/agent.md`.
 
 ## Success Criteria
-- [ ] An aggregation question ("average of column X") returns a correct numeric answer (verified against real Gemini).
+- [ ] An aggregation question ("average of column X") returns a correct numeric answer (verified against real LLM).
 - [ ] A filter/comparison question returns a correct answer.
 - [ ] An action that raises is recorded as a step error and the loop self-corrects rather than crashing.
 - [ ] The run row is persisted with `status=completed` and a non-empty `answer`.

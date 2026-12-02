@@ -26,6 +26,6 @@ Generates plain-language notes describing a dataset from a sample of its rows, o
 - On success, trigger C31 fact extraction.
 
 ## Success Criteria
-- [ ] `POST /datasets/{id}/describe` sets `auto_notes_status=pending`, then `done` with non-empty notes (real Gemini).
+- [ ] `POST /datasets/{id}/describe` sets `auto_notes_status=pending`, then `done` with non-empty notes (real LLM).
 - [ ] A generation failure sets `auto_notes_status=failed`, not a crash.
 - [ ] The UI "Generate notes" poll reflects the status transitions.

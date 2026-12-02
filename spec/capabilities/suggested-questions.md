@@ -72,7 +72,7 @@ Puts tap-able question chips in front of the user at the two moments the compose
 - `frontend/src/components/analyse/ConversationCard.tsx` — the empty-state "Try asking:" block (fetch-once + hide-when-empty) and chips under the latest clarification turn; clarification turns carry their candidates into the `Turn` model. (frontend slice)
 - `frontend/src/components/analyse/ConversationTurnView.tsx` — the `Turn` type gains the clarification candidates field threaded to the live clarification card. (frontend slice)
 - `tests/unit/test_suggested_questions_stub.py` (NEW) — offline coverage, see Success Criteria. (backend slice)
-- `tests/integration/test_suggested_questions_real.py` (NEW) — real-Gemini coverage, **deferred-verification** (see below). (backend slice)
+- `tests/integration/test_suggested_questions_real.py` (NEW) — real-LLM coverage, **deferred-verification** (see below). (backend slice)
 
 ## Phase
 Phase 10 (see `spec/roadmap.md` → "### Phase 10 — Suggested questions at session start and on clarification turns").
@@ -80,7 +80,7 @@ Phase 10 (see `spec/roadmap.md` → "### Phase 10 — Suggested questions at ses
 ## Success Criteria
 
 ### Offline (stub / unit — the authoritative gate TODAY)
-> The real-key gate is temporarily blocked by the Gemini free-tier **500-requests/day quota being exhausted** (see `spec/roadmap.md` → Backlog → "Gemini key billing linkage", formerly "Real-key test-suite pacing"). These offline criteria alone gate the Phase 10 build; the real-key criteria below are deferred-verification, to be run after the daily reset (or on a properly billed key).
+> (Historical, Phase 10) The real-key gate was temporarily blocked by the then-provider's free-tier **500-requests/day quota being exhausted** (that provider has since been replaced by router0). These offline criteria alone gate the Phase 10 build; the real-key criteria below are deferred-verification, to be run after the daily reset (or on a properly billed key).
 
 - [ ] (unit/stub) `GET /suggestions/starters` with ≥1 dataset present returns **200** `{questions: []}` under the stub provider (the `<node:suggest>` tag branch), envelope `ok(...)`.
 - [ ] (unit/stub) `GET /suggestions/starters` on an EMPTY workspace returns **200** `{questions: []}` WITHOUT making any LLM call (asserted via a spy).
@@ -93,10 +93,10 @@ Phase 10 (see `spec/roadmap.md` → "### Phase 10 — Suggested questions at ses
 - [ ] (unit/stub) `run_agent(fast_mode=True, ...)` still never calls `check_clarification` (existing C35 test keeps passing) — clarification candidates are structurally absent under Fast Mode.
 - [ ] (frontend) With an empty conversation and a non-empty starters response, the "Try asking:" block renders; clicking a chip fills the composer and does NOT auto-submit; an empty response renders nothing. Chips under a clarification turn render only while it is the LATEST turn.
 
-### Real-key (integration, real Gemini — DEFERRED VERIFICATION until the daily quota resets)
-- [ ] (integration, real Gemini) `GET /suggestions/starters` with real datasets uploaded returns 1–3 non-empty questions that reference actual dataset content (column names / topics from the catalog).
-- [ ] (integration, real Gemini) An ambiguous first-turn question returns `type:"clarification"` with a clarifying question AND 1–3 refined candidates, produced by the SAME single pre-flight call (assert exactly one `<node:clarify>` LLM call via a counting wrapper — no extra roundtrip).
-- [ ] (integration, real Gemini) Submitting one of the returned refined candidates as the next `/ask` proceeds to a real `type:"answer"` (the candidates are genuinely runnable questions).
+### Real-key (integration, real LLM — DEFERRED VERIFICATION until the daily quota resets)
+- [ ] (integration, real LLM) `GET /suggestions/starters` with real datasets uploaded returns 1–3 non-empty questions that reference actual dataset content (column names / topics from the catalog).
+- [ ] (integration, real LLM) An ambiguous first-turn question returns `type:"clarification"` with a clarifying question AND 1–3 refined candidates, produced by the SAME single pre-flight call (assert exactly one `<node:clarify>` LLM call via a counting wrapper — no extra roundtrip).
+- [ ] (integration, real LLM) Submitting one of the returned refined candidates as the next `/ask` proceeds to a real `type:"answer"` (the candidates are genuinely runnable questions).
 
 ## Out of Scope (non-goals)
 - No persistence of starter or clarification suggestions (no DB column; reload/resume shows no chips — parity with today's follow-up chips).

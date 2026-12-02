@@ -21,9 +21,8 @@ from graph.edges import after_execute, after_plan, after_setup
 def _force_stub_provider(monkeypatch):
     """Make `LLMClient` use the offline stub provider for every test here."""
     monkeypatch.setenv("AGENT_LLM_PROVIDER", "stub")
-    monkeypatch.delenv("AGENT_GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("AGENT_ROUTER0_API_KEY", raising=False)
     monkeypatch.delenv("AGENT_ANTHROPIC_API_KEY", raising=False)
-    monkeypatch.delenv("AGENT_OPENROUTER_API_KEY", raising=False)
     # conftest's _reset_settings_singleton already resets the singleton each test.
 
 

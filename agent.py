@@ -105,14 +105,14 @@ def check_env() -> None:
     ok(".env exists")
 
     providers = {
+        "AGENT_ROUTER0_API_KEY":   "router0",
         "AGENT_ANTHROPIC_API_KEY": "Anthropic",
-        "AGENT_GEMINI_API_KEY":    "Gemini",
     }
     found = [name for key, name in providers.items() if env_key_set(env, key)]
     if found:
         ok(f"API key set: {', '.join(found)}")
     else:
-        fail("No provider key found in .env — set AGENT_ANTHROPIC_API_KEY or AGENT_GEMINI_API_KEY")
+        fail("No LLM key found in .env — set AGENT_ROUTER0_API_KEY (LLM features are disabled without it)")
 
 
 def check_python_env() -> None:

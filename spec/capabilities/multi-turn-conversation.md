@@ -22,5 +22,5 @@ None (read from DB).
 - Prior `{question, answer}` pairs are loaded into `conversation_history` for the run.
 
 ## Success Criteria
-- [ ] Q1 then a context-dependent Q2 in the same session yields a Q2 answer that reflects Q1 (real Gemini).
+- [ ] Q1 then a context-dependent Q2 in the same session yields a Q2 answer that reflects Q1 (real LLM).
 - [ ] A 21st turn in a session returns 400.

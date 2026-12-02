@@ -1,6 +1,6 @@
-"""Real-Gemini integration tests for slice-10a (C37) — suggested questions.
+"""Real-LLM integration tests for slice-10a (C37) — suggested questions.
 
-Requires `AGENT_GEMINI_API_KEY` in `.env` (auto-detect selects the real Gemini
+Requires `AGENT_ROUTER0_API_KEY` in `.env` (auto-detect selects router0
 provider). These tests drive the REAL model, per the deferred-verification
 criteria in `spec/capabilities/suggested-questions.md` -> Success Criteria ->
 Real-key:
@@ -14,7 +14,7 @@ Real-key:
 - Submitting one of the returned refined candidates proceeds to a real
   `type:"answer"` (the candidates are genuinely runnable questions).
 
-NOTE (Phase 10 gate): the RUN of this file is deferred until the Gemini daily
+NOTE (Phase 10 gate): the RUN of this file is deferred until the then-provider's daily
 quota resets (see `spec/roadmap.md` -> Phase 10 gate + Backlog "Real-key
 test-suite pacing"); the offline suite is the authoritative gate today.
 """
@@ -107,7 +107,7 @@ def test_starters_reference_real_dataset_content(api_client, uploads_dir):
     assert r.status_code == 200, r.text
     questions = r.json()["data"]["questions"]
 
-    print(f"\n[starters] real Gemini proposed: {questions}")
+    print(f"\n[starters] the real LLM proposed: {questions}")
     assert 1 <= len(questions) <= 3, f"expected 1-3 starters, got {questions}"
     for q in questions:
         assert isinstance(q, str) and q.strip(), f"empty starter in {questions}"

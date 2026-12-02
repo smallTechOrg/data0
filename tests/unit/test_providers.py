@@ -1,8 +1,10 @@
 """Offline provider tests — zero env, no network, no API key.
 
-Covers the `_make_provider()` factory auto-detect/explicit logic, the
-`LLMClient.provider` public attribute, and every stub node-tag branch from
-`spec/agent.md` -> "## Stub provider node-tag branching".
+Covers provider resolution (router0 auto-detect, explicit selection, the
+not-configured state — never a silent stub), the `LLMClient.provider` public
+attribute, every stub node-tag branch from `spec/agent.md` -> "## Stub provider
+node-tag branching", and the router0 HTTP provider (usage parsing + retry) with
+a faked `httpx.post`.
 """
 import json
 
@@ -14,12 +16,12 @@ def _reset_settings_env(monkeypatch, tmp_path, **keys):
     monkeypatch.setenv("AGENT_DATABASE_URL", f"sqlite:///{tmp_path}/t.db")
     for var in (
         "AGENT_ANTHROPIC_API_KEY",
-        "AGENT_GEMINI_API_KEY",
-        "AGENT_OPENROUTER_API_KEY",
+        "AGENT_ROUTER0_API_KEY",
         "AGENT_LLM_PROVIDER",
         "AGENT_LLM_MODEL",
     ):
         monkeypatch.setenv(var, "")
+    monkeypatch.delenv("AGENT_ROUTER0_BASE_URL", raising=False)
     for var, value in keys.items():
         monkeypatch.setenv(var, value)
     import config.settings as m
@@ -27,61 +29,79 @@ def _reset_settings_env(monkeypatch, tmp_path, **keys):
 
 
 # ---------------------------------------------------------------------------
-# Factory auto-detect / explicit selection
+# Provider resolution
 # ---------------------------------------------------------------------------
 
-def test_no_key_resolves_to_stub(monkeypatch, tmp_path):
+def test_no_key_is_not_configured_not_stub(monkeypatch, tmp_path):
+    """No key -> LLM disabled. The stub is NEVER chosen implicitly."""
     _reset_settings_env(monkeypatch, tmp_path)
-    from llm.client import _make_provider
-    name, provider = _make_provider()
-    assert name == "stub"
-    assert provider.__class__.__name__ == "StubProvider"
+    from llm.client import (
+        LLMClient, LLMNotConfiguredError, llm_configured, resolve_provider_name,
+    )
+    assert resolve_provider_name() == "none"
+    assert llm_configured() is False
+    with pytest.raises(LLMNotConfiguredError, match="AGENT_ROUTER0_API_KEY"):
+        LLMClient()
+
+
+def test_router0_key_autodetects_router0(monkeypatch, tmp_path):
+    _reset_settings_env(monkeypatch, tmp_path, AGENT_ROUTER0_API_KEY="r0-fake")
+    from llm.client import LLMClient, resolve_provider_name
+    assert resolve_provider_name() == "router0"
+    client = LLMClient()
+    assert client.provider == "router0"
+    assert client.model == "claude-haiku-5-5"  # provider default
+
+
+def test_router0_uses_configured_model_and_base_url(monkeypatch, tmp_path):
+    _reset_settings_env(
+        monkeypatch, tmp_path,
+        AGENT_ROUTER0_API_KEY="r0-fake",
+        AGENT_LLM_MODEL="claude-sonnet-5-5",
+        AGENT_ROUTER0_BASE_URL="https://example.test/v1/",
+    )
+    from llm.client import LLMClient
+    client = LLMClient()
+    assert client.model == "claude-sonnet-5-5"
+    assert client._provider._endpoint == "https://example.test/v1/chat/completions"
+
+
+def test_router0_default_base_url(monkeypatch, tmp_path):
+    _reset_settings_env(monkeypatch, tmp_path, AGENT_ROUTER0_API_KEY="r0-fake")
+    from llm.client import LLMClient
+    assert (
+        LLMClient()._provider._endpoint
+        == "https://api.router0.smalltech.in/v1/chat/completions"
+    )
 
 
 def test_anthropic_key_autodetects_anthropic(monkeypatch, tmp_path):
     _reset_settings_env(monkeypatch, tmp_path, AGENT_ANTHROPIC_API_KEY="sk-ant-fake")
-    from llm.client import _resolve_provider_name
-    assert _resolve_provider_name() == "anthropic"
+    from llm.client import resolve_provider_name
+    assert resolve_provider_name() == "anthropic"
 
 
-def test_gemini_key_autodetects_gemini(monkeypatch, tmp_path):
-    _reset_settings_env(monkeypatch, tmp_path, AGENT_GEMINI_API_KEY="AIza-fake")
-    from llm.client import _resolve_provider_name
-    assert _resolve_provider_name() == "gemini"
-
-
-def test_openrouter_key_autodetects_openrouter(monkeypatch, tmp_path):
-    _reset_settings_env(monkeypatch, tmp_path, AGENT_OPENROUTER_API_KEY="or-fake")
-    from llm.client import _resolve_provider_name
-    assert _resolve_provider_name() == "openrouter"
-
-
-def test_autodetect_priority_anthropic_over_gemini(monkeypatch, tmp_path):
+def test_autodetect_priority_router0_over_anthropic(monkeypatch, tmp_path):
     _reset_settings_env(
         monkeypatch, tmp_path,
         AGENT_ANTHROPIC_API_KEY="sk-ant-fake",
-        AGENT_GEMINI_API_KEY="AIza-fake",
-        AGENT_OPENROUTER_API_KEY="or-fake",
+        AGENT_ROUTER0_API_KEY="r0-fake",
     )
-    from llm.client import _resolve_provider_name
-    assert _resolve_provider_name() == "anthropic"
+    from llm.client import resolve_provider_name
+    assert resolve_provider_name() == "router0"
 
 
-def test_autodetect_priority_gemini_over_openrouter(monkeypatch, tmp_path):
-    _reset_settings_env(
-        monkeypatch, tmp_path,
-        AGENT_GEMINI_API_KEY="AIza-fake",
-        AGENT_OPENROUTER_API_KEY="or-fake",
-    )
-    from llm.client import _resolve_provider_name
-    assert _resolve_provider_name() == "gemini"
+def test_explicit_router0_without_key_is_not_configured(monkeypatch, tmp_path):
+    _reset_settings_env(monkeypatch, tmp_path, AGENT_LLM_PROVIDER="router0")
+    from llm.client import llm_configured
+    assert llm_configured() is False
 
 
 def test_explicit_stub_always_wins(monkeypatch, tmp_path):
-    # Keys present, but explicit stub overrides auto-detect.
+    # Key present, but explicit stub overrides auto-detect.
     _reset_settings_env(
         monkeypatch, tmp_path,
-        AGENT_GEMINI_API_KEY="AIza-fake",
+        AGENT_ROUTER0_API_KEY="r0-fake",
         AGENT_LLM_PROVIDER="stub",
     )
     from llm.client import _make_provider
@@ -90,35 +110,17 @@ def test_explicit_stub_always_wins(monkeypatch, tmp_path):
     assert provider.__class__.__name__ == "StubProvider"
 
 
-def test_explicit_openrouter_selected(monkeypatch, tmp_path):
-    _reset_settings_env(
-        monkeypatch, tmp_path,
-        AGENT_OPENROUTER_API_KEY="or-fake",
-        AGENT_LLM_PROVIDER="openrouter",
-    )
-    from llm.client import _make_provider
-    name, provider = _make_provider()
-    assert name == "openrouter"
-    assert provider.__class__.__name__ == "OpenRouterProvider"
-
-
 def test_unknown_provider_raises(monkeypatch, tmp_path):
     _reset_settings_env(monkeypatch, tmp_path, AGENT_LLM_PROVIDER="bogus")
-    from llm.client import _make_provider
+    from llm.client import _make_provider, llm_configured
     with pytest.raises(RuntimeError, match="Unknown LLM provider"):
         _make_provider()
+    assert llm_configured() is False
 
 
 # ---------------------------------------------------------------------------
 # LLMClient.provider public attribute
 # ---------------------------------------------------------------------------
-
-def test_client_exposes_stub_provider_name(monkeypatch, tmp_path):
-    _reset_settings_env(monkeypatch, tmp_path)  # no key -> stub
-    from llm.client import LLMClient
-    client = LLMClient()
-    assert client.provider == "stub"
-
 
 def test_client_exposes_resolved_provider_name(monkeypatch, tmp_path):
     _reset_settings_env(monkeypatch, tmp_path, AGENT_LLM_PROVIDER="stub")
@@ -127,7 +129,7 @@ def test_client_exposes_resolved_provider_name(monkeypatch, tmp_path):
 
 
 def test_client_call_model_routes_through_stub(monkeypatch, tmp_path):
-    _reset_settings_env(monkeypatch, tmp_path)  # no key -> stub
+    _reset_settings_env(monkeypatch, tmp_path, AGENT_LLM_PROVIDER="stub")
     from llm.client import LLMClient
     client = LLMClient()
     out = client.call_model("<node:clarify> Is this clear?")
@@ -238,7 +240,7 @@ def test_stub_complete_returns_text_and_positive_usage(stub):
 
 
 def test_client_complete_returns_llmresponse_in_stub_mode(monkeypatch, tmp_path):
-    _reset_settings_env(monkeypatch, tmp_path)  # no key -> stub
+    _reset_settings_env(monkeypatch, tmp_path, AGENT_LLM_PROVIDER="stub")
     from llm.client import LLMClient
     from llm.providers.base import LLMResponse
     resp = LLMClient().complete("<node:clarify> clear?")
@@ -249,7 +251,7 @@ def test_client_complete_returns_llmresponse_in_stub_mode(monkeypatch, tmp_path)
 
 def test_client_complete_passes_provider_usage_through_unchanged(monkeypatch, tmp_path):
     """A provider's REAL token counts must propagate verbatim — not be re-estimated."""
-    _reset_settings_env(monkeypatch, tmp_path)
+    _reset_settings_env(monkeypatch, tmp_path, AGENT_LLM_PROVIDER="stub")
     from llm.client import LLMClient
     from llm.providers.base import LLMResponse
 
@@ -267,147 +269,93 @@ def test_client_complete_passes_provider_usage_through_unchanged(monkeypatch, tm
 
 
 # ---------------------------------------------------------------------------
-# Gemini adaptive 429 retry — offline (fake client, monkeypatched time.sleep)
+# router0 provider — offline (faked httpx.post, monkeypatched time.sleep)
 # ---------------------------------------------------------------------------
 
-from types import SimpleNamespace  # noqa: E402
+import httpx  # noqa: E402
 
 
-def _gemini_429_error(message=None):
-    """A REAL google-genai ClientError shaped like Gemini's free-tier 429."""
-    from google.genai import errors
-    if message is None:
-        message = (
-            "You exceeded your current quota. Please retry in 1.984709948s."
-        )
-    return errors.ClientError(429, {
-        "error": {
-            "code": 429,
-            "message": message,
-            "status": "RESOURCE_EXHAUSTED",
-            "details": [
-                {"@type": "type.googleapis.com/google.rpc.RetryInfo",
-                 "retryDelay": "1s"},
-            ],
-        },
-    })
-
-
-def _gemini_success_response(text="the answer"):
-    return SimpleNamespace(
-        text=text,
-        usage_metadata=SimpleNamespace(
-            prompt_token_count=10, candidates_token_count=5,
-        ),
-    )
-
-
-class _FakeModels:
-    """Fake for client.models — yields one scripted outcome per call."""
-
-    def __init__(self, outcomes):
-        self._outcomes = list(outcomes)
-        self.calls = 0
-
-    def generate_content(self, *, model, contents, config):
-        self.calls += 1
-        outcome = self._outcomes.pop(0)
-        if isinstance(outcome, Exception):
-            raise outcome
-        return outcome
-
-
-def _gemini_provider(outcomes):
-    """GeminiProvider with a fake client — no real genai.Client, no network."""
-    from llm.providers.gemini import GeminiProvider
-    provider = GeminiProvider.__new__(GeminiProvider)
-    provider._client = SimpleNamespace(models=_FakeModels(outcomes))
-    provider._model = "gemini-test"
-    return provider
+def _ok_body(text="the answer", usage=None):
+    body = {"choices": [{"message": {"role": "assistant", "content": text}}]}
+    if usage is not None:
+        body["usage"] = usage
+    return body
 
 
 @pytest.fixture
-def recorded_sleeps(monkeypatch):
-    """Record time.sleep() calls instead of sleeping — the suite must stay fast."""
-    calls = []
-    monkeypatch.setattr("llm.providers.gemini.time.sleep", calls.append)
-    return calls
+def router0(monkeypatch):
+    """Returns (provider, calls, sleeps, script) — append httpx.Response objects to script."""
+    from llm.providers.router0 import Router0Provider
+
+    calls: list = []
+    sleeps: list = []
+    script: list = []
+
+    def _fake_post(url, *, json, headers, timeout):
+        calls.append({"url": url, "json": json, "headers": headers})
+        return script.pop(0)
+
+    monkeypatch.setattr("llm.providers.router0.httpx.post", _fake_post)
+    monkeypatch.setattr("llm.providers.router0.time.sleep", sleeps.append)
+    provider = Router0Provider(api_key="r0-fake", model="claude-haiku-5-5")
+    return provider, calls, sleeps, script
 
 
-def test_gemini_429_retries_then_succeeds_honoring_server_delay(recorded_sleeps):
-    provider = _gemini_provider([
-        _gemini_429_error(),
-        _gemini_429_error(),
-        _gemini_success_response("recovered"),
-    ])
+def test_router0_sends_openai_compatible_request(router0):
+    provider, calls, _, script = router0
+    script.append(httpx.Response(200, json=_ok_body("hi")))
+    assert provider.call_model("question", system="be brief") == "hi"
+    call = calls[0]
+    assert call["url"] == "https://api.router0.smalltech.in/v1/chat/completions"
+    assert call["headers"]["Authorization"] == "Bearer r0-fake"
+    assert call["json"]["model"] == "claude-haiku-5-5"
+    assert call["json"]["messages"] == [
+        {"role": "system", "content": "be brief"},
+        {"role": "user", "content": "question"},
+    ]
+
+
+def test_router0_parses_usage(router0):
+    provider, _, _, script = router0
+    script.append(httpx.Response(200, json=_ok_body(usage={
+        "prompt_tokens": 1200, "completion_tokens": 34,
+    })))
     resp = provider.complete("q")
-    assert resp.text == "recovered"
-    assert (resp.tokens_input, resp.tokens_output) == (10, 5)
-    # Exactly 2 retries, each honoring the server's 1.984709948s + 0.5s buffer.
-    assert len(recorded_sleeps) == 2
-    for delay in recorded_sleeps:
-        assert delay == pytest.approx(1.984709948 + 0.5)
-    assert provider._client.models.calls == 3
+    assert (resp.tokens_input, resp.tokens_output, resp.tokens_cached) == (1200, 34, 0)
 
 
-def test_gemini_non_429_error_reraises_immediately(recorded_sleeps):
-    from google.genai import errors
-    server_error = errors.ServerError(500, {
-        "error": {"code": 500, "message": "Internal error", "status": "INTERNAL"},
-    })
-    provider = _gemini_provider([server_error])
-    with pytest.raises(errors.ServerError):
-        provider.complete("q")
-    assert recorded_sleeps == []
-    assert provider._client.models.calls == 1  # zero retries
+def test_router0_no_usage_reads_zero(router0):
+    provider, _, _, script = router0
+    script.append(httpx.Response(200, json=_ok_body()))
+    resp = provider.complete("q")
+    assert (resp.tokens_input, resp.tokens_output, resp.tokens_cached) == (0, 0, 0)
 
 
-def test_gemini_non_api_error_reraises_immediately(recorded_sleeps):
-    provider = _gemini_provider([ValueError("bad input")])
-    with pytest.raises(ValueError, match="bad input"):
-        provider.complete("q")
-    assert recorded_sleeps == []
-    assert provider._client.models.calls == 1
-
-
-def test_gemini_unparsable_429_uses_exponential_fallback(recorded_sleeps):
-    from google.genai import errors
-    def _bare_429():
-        return errors.ClientError(429, {
-            "error": {
-                "code": 429,
-                "message": "Resource has been exhausted (e.g. check quota).",
-                "status": "RESOURCE_EXHAUSTED",
-            },
-        })
-    provider = _gemini_provider([
-        _bare_429(),
-        _bare_429(),
-        _gemini_success_response(),
+def test_router0_retries_429_honoring_retry_after(router0):
+    provider, calls, sleeps, script = router0
+    script.extend([
+        httpx.Response(429, headers={"retry-after": "3"}, json={"error": "slow down"}),
+        httpx.Response(503, json={"error": "busy"}),
+        httpx.Response(200, json=_ok_body("recovered")),
     ])
-    provider.complete("q")
-    assert recorded_sleeps == [2.0, 8.0]
+    assert provider.call_model("q") == "recovered"
+    assert len(calls) == 3
+    assert sleeps == [3.0, 8.0]  # server hint, then the 2nd fallback delay
 
 
-def test_gemini_429_retries_exhausted_propagates(recorded_sleeps):
-    from google.genai import errors
-    provider = _gemini_provider([_gemini_429_error() for _ in range(4)])
-    with pytest.raises(errors.ClientError) as excinfo:
+def test_router0_non_retryable_error_raises_immediately(router0):
+    provider, calls, sleeps, script = router0
+    script.append(httpx.Response(401, json={"error": "bad token"}))
+    with pytest.raises(RuntimeError, match="HTTP 401") as excinfo:
         provider.complete("q")
-    assert "429" in str(excinfo.value)
-    assert len(recorded_sleeps) == 3  # max 3 retries = 4 attempts
-    assert provider._client.models.calls == 4
+    assert "r0-fake" not in str(excinfo.value)  # never leak the token
+    assert len(calls) == 1 and sleeps == []
 
 
-def test_gemini_429_total_wait_ceiling_fails_fast(recorded_sleeps):
-    # Suggested delay beyond the ~90s accumulated ceiling (daily-quota case)
-    # -> the original 429 re-raises immediately, no sleep at all.
-    from google.genai import errors
-    provider = _gemini_provider([
-        _gemini_429_error("Quota exceeded. Please retry in 200s."),
-    ])
-    with pytest.raises(errors.ClientError) as excinfo:
+def test_router0_retries_exhausted_raises(router0):
+    provider, calls, sleeps, script = router0
+    script.extend(httpx.Response(429, json={}) for _ in range(4))
+    with pytest.raises(RuntimeError, match="HTTP 429"):
         provider.complete("q")
-    assert "RESOURCE_EXHAUSTED" in str(excinfo.value)
-    assert recorded_sleeps == []
-    assert provider._client.models.calls == 1
+    assert len(calls) == 4
+    assert sleeps == [2.0, 8.0, 20.0]

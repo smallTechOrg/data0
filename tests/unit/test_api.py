@@ -28,8 +28,10 @@ def test_health_returns_provider(api_client):
     assert r.status_code == 200
     data = r.json()["data"]
     assert data["status"] == "ok"
-    # provider drives the UI stub banner; with no key set, auto-detect -> stub
+    # provider drives the UI stub banner; explicit AGENT_LLM_PROVIDER=stub
     assert data["provider"] == "stub"
+    assert data["llm_configured"] is True
+    assert data["llm_error"] is None
 
 
 def test_runs_current_idle_when_empty(api_client):

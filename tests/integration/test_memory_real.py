@@ -1,10 +1,10 @@
-"""Real-Gemini integration test for `/memory` (slice-3c, C31 compression).
+"""Real-LLM integration test for `/memory` (slice-3c, C31 compression).
 
-Requires `AGENT_GEMINI_API_KEY` in `.env`. Auto-detect selects the real Gemini
-provider (no key is forced to stub here). Drives GET -> PATCH -> GET through a
+Requires `AGENT_ROUTER0_API_KEY` in `.env`. Auto-detect selects the
+router0 provider (skips without a key). Drives GET -> PATCH -> GET through a
 TestClient over a minimal app mounting the memory router, and asserts on REAL
-content: PATCH returns a NON-EMPTY list of compressed facts derived by real
-Gemini (a tolerant contains-check proves the real C31 extraction ran), and
+content: PATCH returns a NON-EMPTY list of compressed facts derived by the real
+LLM (a tolerant contains-check proves the real C31 extraction ran), and
 `get_memory_block()` renders the stored memory text.
 """
 from __future__ import annotations
@@ -51,7 +51,7 @@ def test_get_memory_empty_then_patch_compresses(memory_client):
     assert 1 <= len(facts) <= 20, f"expected 1..20 real facts, got {facts!r}"
     assert all(isinstance(f, str) and f.strip() for f in facts)
 
-    # Tolerant contains-check: real Gemini should capture at least one real fact
+    # Tolerant contains-check: the real LLM should capture at least one real fact
     # from the memory text (April / GBP / Scotland). Proves real extraction ran.
     joined = " ".join(facts).lower()
     assert any(k in joined for k in ("april", "gbp", "scotland")), (
@@ -96,7 +96,7 @@ def test_memory_block_after_patch_is_non_empty_and_authoritative(memory_client):
 
 @pytest.mark.usefixtures("_require_llm_key")
 def test_memory_block_is_facts_only_after_real_compression(memory_client):
-    """End-to-end proof of the facts-first design against REAL Gemini output:
+    """End-to-end proof of the facts-first design against REAL LLM output:
     once a PATCH produces real compressed facts, the INJECTED block drops the
     raw text entirely (facts-only) — it is not appended alongside it.
     """
@@ -104,7 +104,7 @@ def test_memory_block_is_facts_only_after_real_compression(memory_client):
 
     patched = memory_client.patch("/memory", json={"global_memory": _MEMORY_TEXT})
     facts = patched.json()["data"]["global_memory_facts"]
-    assert facts, "real Gemini must have produced at least one compressed fact"
+    assert facts, "the real LLM must have produced at least one compressed fact"
 
     block = get_memory_block()
     assert "Key facts:" in block

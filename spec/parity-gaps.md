@@ -6,7 +6,7 @@
 > Audit date: **2026-06-29**, verified against actual code + tests (not commit messages).
 > **Scoreboard: 24 / 30 at parity or ahead · 6 gaps remaining** (0 correctness/overclaim · 2 cheap functional · 4 ingestion-UX).
 >
-> Drive each item with `/zero-shot-fix` from this repo. Every fix must pass the phase gate against the **real Gemini key** in `.env` before it counts — a stubbed pass does not.
+> Drive each item with `/zero-shot-fix` from this repo. Every fix must pass the phase gate against the **real LLM key** in `.env` before it counts — a stubbed pass does not.
 
 ---
 
@@ -18,7 +18,7 @@ This branch is fully pushed to its upstream (`fork/feature/data-analysis-agent-v
 
 ## Tier 1 — Correctness & overclaims (cheap, highest trust-value)
 
-- [x] **C31 — Semantic compression wired (2026-06-29).** `setup` now injects compressed `context_facts` into the dataset context (prefer-facts), with raw-notes fallback + lazy fire-and-forget self-heal when notes exist but facts don't — matching A. Tests in `tests/unit/test_graph_stub.py` (prefer-facts / fallback+self-heal / pure-decision). Offline gate green (197 passed). *Real-Gemini gate (`extract_facts` quality) still to run.*
+- [x] **C31 — Semantic compression wired (2026-06-29).** `setup` now injects compressed `context_facts` into the dataset context (prefer-facts), with raw-notes fallback + lazy fire-and-forget self-heal when notes exist but facts don't — matching A. Tests in `tests/unit/test_graph_stub.py` (prefer-facts / fallback+self-heal / pure-decision). Offline gate green (197 passed). *Real-LLM gate (`extract_facts` quality) still to run.*
   - Files: `src/graph/nodes.py` (`_dataset_notes_for_prompt`, `_facts_as_notes`, `_trigger_facts_self_heal`, `setup` call site)
 
 - [x] **C27 — Session DataFrame cache invalidation on delete (2026-07-01).** `clean`/`apply` and re-derive already called `invalidate_dataset_cache`; `delete_dataset`/`delete_all_datasets` did not, so a deleted dataset's stale in-memory frame could still be served mid-session. Added `invalidate_dataset_cache` calls to `_delete_one` (covers the direct target + cascade-deleted derived children) and to `delete_all_datasets`'s per-row loop. Regression tests in `tests/unit/test_datasets_delete_cache.py` (single delete, cascade, delete-all), red-before/green-after confirmed. Offline gate green (249 unit + 16 integration passed, 3 pre-existing provider-key skips). Byte-bounded eviction (`cache_limit_mb`) remains a nice-to-have, not required by spec — deferred.
@@ -37,7 +37,7 @@ This branch is fully pushed to its upstream (`fork/feature/data-analysis-agent-v
 - [x] **C11 — Multi-format parsing (FULLY CLOSED — 2026-07-08).** The JSON half was fixed by D9: `_parse_dataframe` explicitly detects the split orientation and falls back across orients (records / column-keyed / split all parse). A TSV upload test exists (`tests/unit/test_api_stub.py`). The last sliver — TXT hardcoded to `sep="\t"`, silently misparsing comma/pipe/semicolon-delimited `.txt` files to a single column — shipped in `055df82`: `_parse_dataframe`'s TXT branch now sniffs the delimiter via `csv.Sniffer`, falling back to tab when sniffing fails or is inconclusive. 5 tests cover comma/pipe/semicolon/tab-regression/fallback (`tests/unit/test_api_stub.py`).
   - Files: `src/api/upload.py` (`_parse_dataframe` TXT branch)
 
-- [x] **C14 — Multi-dataset e2e test shipped (re-verified 2026-07-07).** `tests/integration/test_multi_dataset_real.py` drives a real cross-dataset question through the agent against real Gemini; green in the 2026-07-07 gate runs.
+- [x] **C14 — Multi-dataset e2e test shipped (re-verified 2026-07-07).** `tests/integration/test_multi_dataset_real.py` drives a real cross-dataset question through the agent against real LLM; green in the 2026-07-07 gate runs.
   - Files: `tests/integration/test_multi_dataset_real.py`
 
 ---

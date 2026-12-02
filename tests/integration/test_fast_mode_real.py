@@ -1,6 +1,6 @@
-"""Real-Gemini integration tests for C35 Fast Mode (slice-8a).
+"""Real-LLM integration tests for C35 Fast Mode (slice-8a).
 
-Requires `AGENT_GEMINI_API_KEY` in `.env` (auto-detect selects the real Gemini
+Requires `AGENT_ROUTER0_API_KEY` in `.env` (auto-detect selects router0
 provider). Drives `run_agent` directly (precise control over `run_clarification`
 / `fast_mode`, mirroring `tests/integration/test_preflight_real.py`) plus one
 `POST /ask` round-trip via the `api_client` TestClient to confirm the API
@@ -89,7 +89,7 @@ def _ambiguous_financials_df() -> pd.DataFrame:
 
 
 @pytest.mark.usefixtures("_require_llm_key")
-def test_fast_mode_skips_clarification_normal_mode_would_ask_real_gemini(uploads_dir):
+def test_fast_mode_skips_clarification_normal_mode_would_ask_real_llm(uploads_dir):
     """The SAME genuinely ambiguous question ("What is the average?" over a frame
     with 3 numeric columns, no column named): a normal first-turn run may ask a
     clarifying question; fast_mode=True on the identical question/dataset shape
@@ -178,7 +178,7 @@ def _count_llm_calls(monkeypatch):
 
 
 @pytest.mark.usefixtures("_require_llm_key")
-def test_fast_mode_eliminates_non_iteration_roundtrips_real_gemini(
+def test_fast_mode_eliminates_non_iteration_roundtrips_real_llm(
     uploads_dir, _count_llm_calls
 ):
     """Ask the SAME unambiguous multi-step question twice (fresh dataset each
@@ -323,7 +323,7 @@ def test_fast_mode_does_not_change_model_or_provider(api_client, uploads_dir):
 
 
 @pytest.mark.usefixtures("_require_llm_key")
-def test_fast_mode_ask_smoke_real_gemini(api_client):
+def test_fast_mode_ask_smoke_real_llm(api_client):
     """A single real fast_mode:true round-trip via the API returns real AI
     output with iteration_count <= 5 (mirrors the live-server smoke in the gate)."""
     csv = "product,price,qty\na,10,1\nb,20,2\nc,30,3\nd,40,4\n"

@@ -1,8 +1,8 @@
 """Offline tests for C39 prompt-cache token accounting (Phase 14, slice-14a).
 
 Zero env, no network. Covers, per spec/capabilities/prompt-cache-accounting.md:
-- provider capture: a fake Gemini response whose `usage_metadata` carries
-  `cached_content_token_count=N` yields `LLMResponse.tokens_cached == N`;
+- provider capture: a fake router0 response whose OpenAI-style `usage` carries
+  `prompt_tokens_details.cached_tokens=N` yields `LLMResponse.tokens_cached == N`;
   absent/None -> 0; the stub (and the NamedTuple default the other providers
   rely on) reports 0
 - state accumulation: `AgentState.tokens_cached` accumulates across iterations
@@ -21,7 +21,7 @@ import pytest
 
 
 # ---------------------------------------------------------------------------
-# LLMResponse contract — tokens_cached defaults to 0 (anthropic/openrouter/stub
+# LLMResponse contract — tokens_cached defaults to 0 (anthropic/stub
 # construct it positionally with 3 args and stay honestly 0)
 # ---------------------------------------------------------------------------
 
@@ -45,72 +45,56 @@ def test_stub_provider_reports_zero_cached():
 
 
 # ---------------------------------------------------------------------------
-# Gemini provider capture — cached_content_token_count present / None / absent
-# (fake client, no network — same harness as test_providers.py)
+# router0 provider capture — usage.prompt_tokens_details.cached_tokens
+# present / null / absent (faked httpx.post, no network)
 # ---------------------------------------------------------------------------
 
 
-def _gemini_provider(outcomes):
-    """GeminiProvider with a fake client — no real genai.Client, no network."""
-    from llm.providers.gemini import GeminiProvider
+def _router0_complete(monkeypatch, usage):
+    import httpx
+    from llm.providers.router0 import Router0Provider
 
-    class _FakeModels:
-        def __init__(self, scripted):
-            self._scripted = list(scripted)
-
-        def generate_content(self, *, model, contents, config):
-            return self._scripted.pop(0)
-
-    provider = GeminiProvider.__new__(GeminiProvider)
-    provider._client = SimpleNamespace(models=_FakeModels(outcomes))
-    provider._model = "gemini-test"
-    return provider
-
-
-def test_gemini_parses_cached_content_token_count():
-    response = SimpleNamespace(
-        text="warm answer",
-        usage_metadata=SimpleNamespace(
-            prompt_token_count=16502,
-            candidates_token_count=40,
-            cached_content_token_count=12265,
-        ),
+    body = {"choices": [{"message": {"content": "answer"}}]}
+    if usage is not None:
+        body["usage"] = usage
+    monkeypatch.setattr(
+        "llm.providers.router0.httpx.post",
+        lambda url, **kw: httpx.Response(200, json=body),
     )
-    resp = _gemini_provider([response]).complete("q")
+    return Router0Provider(api_key="r0-fake", model="claude-haiku-5-5").complete("q")
+
+
+def test_router0_parses_cached_tokens(monkeypatch):
+    resp = _router0_complete(monkeypatch, {
+        "prompt_tokens": 16502,
+        "completion_tokens": 40,
+        "prompt_tokens_details": {"cached_tokens": 12265},
+    })
     assert resp.tokens_input == 16502
     assert resp.tokens_output == 40
     assert resp.tokens_cached == 12265
 
 
-def test_gemini_cached_none_reads_zero():
-    """Cold call: Gemini returns cached_content_token_count=None -> 0."""
-    response = SimpleNamespace(
-        text="cold answer",
-        usage_metadata=SimpleNamespace(
-            prompt_token_count=16502,
-            candidates_token_count=40,
-            cached_content_token_count=None,
-        ),
-    )
-    resp = _gemini_provider([response]).complete("q")
+def test_router0_cached_null_reads_zero(monkeypatch):
+    """Cold call: cached_tokens null / details null -> 0."""
+    resp = _router0_complete(monkeypatch, {
+        "prompt_tokens": 16502, "completion_tokens": 40,
+        "prompt_tokens_details": {"cached_tokens": None},
+    })
+    assert resp.tokens_cached == 0
+    resp = _router0_complete(monkeypatch, {
+        "prompt_tokens": 10, "completion_tokens": 5, "prompt_tokens_details": None,
+    })
     assert resp.tokens_cached == 0
 
 
-def test_gemini_cached_absent_reads_zero():
-    """usage_metadata without the attribute at all -> 0 (getattr default)."""
-    response = SimpleNamespace(
-        text="answer",
-        usage_metadata=SimpleNamespace(
-            prompt_token_count=10, candidates_token_count=5,
-        ),
-    )
-    resp = _gemini_provider([response]).complete("q")
+def test_router0_cached_absent_reads_zero(monkeypatch):
+    resp = _router0_complete(monkeypatch, {"prompt_tokens": 10, "completion_tokens": 5})
     assert resp.tokens_cached == 0
 
 
-def test_gemini_no_usage_metadata_reads_zero():
-    response = SimpleNamespace(text="answer", usage_metadata=None)
-    resp = _gemini_provider([response]).complete("q")
+def test_router0_no_usage_reads_zero(monkeypatch):
+    resp = _router0_complete(monkeypatch, None)
     assert (resp.tokens_input, resp.tokens_output, resp.tokens_cached) == (0, 0, 0)
 
 

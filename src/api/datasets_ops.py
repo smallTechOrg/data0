@@ -26,7 +26,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from api._common import ok, api_error
+from api._common import ok, api_error, require_llm
 from api._parquet import _safe_to_parquet
 from db.models import DatasetRow
 from db.session import get_session
@@ -189,7 +189,7 @@ class ContextBody(BaseModel):
 # --------------------------------------------------------------------------- #
 
 
-@router.post("/datasets/{dataset_id}/clean")
+@router.post("/datasets/{dataset_id}/clean", dependencies=[Depends(require_llm)])
 def clean_preview(
     dataset_id: str,
     body: CleanBody,
@@ -310,7 +310,7 @@ def clean_apply(
 # --------------------------------------------------------------------------- #
 
 
-@router.post("/datasets/{dataset_id}/describe")
+@router.post("/datasets/{dataset_id}/describe", dependencies=[Depends(require_llm)])
 def describe_dataset(
     dataset_id: str,
     session: Session = Depends(get_session),

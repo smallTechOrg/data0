@@ -1,7 +1,7 @@
-"""Real-Gemini integration tests for slice-3b pre-flight (C26) + agent-driven
+"""Real-LLM integration tests for slice-3b pre-flight (C26) + agent-driven
 dataset selection (C19).
 
-Requires `AGENT_GEMINI_API_KEY` in `.env` (auto-detect selects the real Gemini
+Requires `AGENT_ROUTER0_API_KEY` in `.env` (auto-detect selects router0
 provider). These tests drive the REAL model — they assert on real behaviour:
 
 - Clarification (C26): an ambiguous question (multiple numeric columns, no column
@@ -15,7 +15,7 @@ provider). These tests drive the REAL model — they assert on real behaviour:
 
 Run via `run_agent` directly (precise control of `run_clarification` /
 `skip_clarification`) against the production SQLite driver (the isolated copy via
-the `_isolated_db` conftest fixture). Model: `gemini-3.1-flash-lite`.
+the `_isolated_db` conftest fixture). Model: `claude-haiku-5-5`.
 """
 from __future__ import annotations
 
@@ -77,9 +77,9 @@ def _make_dataset(uploads_dir, filename: str, df: pd.DataFrame, context: str | N
 
 
 @pytest.mark.usefixtures("_require_llm_key")
-def test_clarification_then_skip_real_gemini(uploads_dir):
+def test_clarification_then_skip_real_llm(uploads_dir):
     """An ambiguous "what is the average?" over a frame with MULTIPLE numeric
-    columns and no column named -> real Gemini asks for clarification. Re-asking
+    columns and no column named -> the real LLM asks for clarification. Re-asking
     with skip_clarification=True proceeds to a real answer."""
     df = pd.DataFrame(
         {
@@ -106,7 +106,7 @@ def test_clarification_then_skip_real_gemini(uploads_dir):
     assert question and question.strip(), "clarification_question must be non-empty"
     assert "[stub]" not in question, "got a stub reply — real provider not used"
     # The clarifying question should reference a column / which metric.
-    print(f"\n[clarification] real Gemini asked: {question!r}")
+    print(f"\n[clarification] the real LLM asked: {question!r}")
 
     # Now re-ask the SAME question with skip_clarification=True -> it proceeds.
     skipped = run_agent(
@@ -132,7 +132,7 @@ def test_clarification_then_skip_real_gemini(uploads_dir):
 
 
 @pytest.mark.usefixtures("_require_llm_key")
-def test_agent_loads_only_relevant_dataset_real_gemini(uploads_dir):
+def test_agent_loads_only_relevant_dataset_real_llm(uploads_dir):
     """Two datasets (sales w/ revenue, employees w/ salary) both sit in the catalog.
     A question clearly about employee salaries -> the agent references (and LOADS)
     the employees dataset, so the run RECORDS it (used-tracking). No pre-flight

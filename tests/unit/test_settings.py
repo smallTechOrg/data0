@@ -1,93 +1,62 @@
 """Settings + provider auto-detection — no LLM key required."""
-import pytest
-import os
 
 
-def test_auto_detects_anthropic(monkeypatch, tmp_path):
-    monkeypatch.setenv("AGENT_ANTHROPIC_API_KEY", "sk-ant-fake")
-    monkeypatch.setenv("AGENT_GEMINI_API_KEY", "")
-    monkeypatch.setenv("AGENT_LLM_PROVIDER", "")
+def _env(monkeypatch, tmp_path, **keys):
     monkeypatch.setenv("AGENT_DATABASE_URL", f"sqlite:///{tmp_path}/t.db")
-
+    for var in ("AGENT_ANTHROPIC_API_KEY", "AGENT_ROUTER0_API_KEY", "AGENT_LLM_PROVIDER"):
+        monkeypatch.setenv(var, "")
+    for var, value in keys.items():
+        monkeypatch.setenv(var, value)
     import config.settings as m
     m._settings = None
-    s = m.get_settings()
+    return m.get_settings()
+
+
+def test_reads_anthropic_key(monkeypatch, tmp_path):
+    s = _env(monkeypatch, tmp_path, AGENT_ANTHROPIC_API_KEY="sk-ant-fake")
     assert s.anthropic_api_key == "sk-ant-fake"
-    assert s.gemini_api_key == ""
+    assert s.router0_api_key == ""
 
 
-def test_auto_detects_gemini(monkeypatch, tmp_path):
-    monkeypatch.setenv("AGENT_ANTHROPIC_API_KEY", "")
-    monkeypatch.setenv("AGENT_GEMINI_API_KEY", "AIza-fake")
-    monkeypatch.setenv("AGENT_LLM_PROVIDER", "")
-    monkeypatch.setenv("AGENT_DATABASE_URL", f"sqlite:///{tmp_path}/t.db")
-
-    import config.settings as m
-    m._settings = None
-    s = m.get_settings()
-    assert s.gemini_api_key == "AIza-fake"
+def test_reads_router0_key(monkeypatch, tmp_path):
+    s = _env(monkeypatch, tmp_path, AGENT_ROUTER0_API_KEY="r0-fake")
+    assert s.router0_api_key == "r0-fake"
 
 
-def test_provider_falls_back_to_stub_with_no_key(monkeypatch, tmp_path):
-    """No key set -> offline stub provider (Phase-2 spec: never raises)."""
-    monkeypatch.setenv("AGENT_ANTHROPIC_API_KEY", "")
-    monkeypatch.setenv("AGENT_GEMINI_API_KEY", "")
-    monkeypatch.setenv("AGENT_OPENROUTER_API_KEY", "")
-    monkeypatch.setenv("AGENT_LLM_PROVIDER", "")
-    monkeypatch.setenv("AGENT_DATABASE_URL", f"sqlite:///{tmp_path}/t.db")
+def test_router0_base_url_default_and_override(monkeypatch, tmp_path):
+    monkeypatch.delenv("AGENT_ROUTER0_BASE_URL", raising=False)
+    s = _env(monkeypatch, tmp_path)
+    assert s.router0_base_url == "https://api.router0.smalltech.in/v1"
+    s = _env(monkeypatch, tmp_path, AGENT_ROUTER0_BASE_URL="https://example.test/v1")
+    assert s.router0_base_url == "https://example.test/v1"
 
-    import config.settings as m
-    m._settings = None
 
-    from llm.client import _make_provider
-    name, provider = _make_provider()
-    assert name == "stub"
-    assert provider.__class__.__name__ == "StubProvider"
+def test_no_key_means_llm_not_configured(monkeypatch, tmp_path):
+    """No key set -> LLM disabled, never a silent stub."""
+    _env(monkeypatch, tmp_path)
+    from llm.client import resolve_provider_name
+    assert resolve_provider_name() == "none"
 
 
 def test_explicit_provider_wins(monkeypatch, tmp_path):
-    monkeypatch.setenv("AGENT_ANTHROPIC_API_KEY", "sk-ant-fake")
-    monkeypatch.setenv("AGENT_GEMINI_API_KEY", "AIza-fake")
-    monkeypatch.setenv("AGENT_LLM_PROVIDER", "gemini")
-    monkeypatch.setenv("AGENT_DATABASE_URL", f"sqlite:///{tmp_path}/t.db")
-
-    import config.settings as m
-    m._settings = None
-    s = m.get_settings()
-    assert s.llm_provider == "gemini"
+    s = _env(
+        monkeypatch, tmp_path,
+        AGENT_ROUTER0_API_KEY="r0-fake",
+        AGENT_LLM_PROVIDER="stub",
+    )
+    assert s.llm_provider == "stub"
 
 
 def test_new_settings_defaults(monkeypatch, tmp_path):
-    """openrouter_api_key and max_iterations have correct defaults."""
-    monkeypatch.setenv("AGENT_DATABASE_URL", f"sqlite:///{tmp_path}/t.db")
-    # ensure no override leaks in
-    monkeypatch.delenv("AGENT_OPENROUTER_API_KEY", raising=False)
+    """router0_api_key and max_iterations have correct defaults."""
     monkeypatch.delenv("AGENT_MAX_ITERATIONS", raising=False)
-
-    import config.settings as m
-    m._settings = None
-    s = m.get_settings()
-    assert s.openrouter_api_key == ""
+    s = _env(monkeypatch, tmp_path)
+    assert s.router0_api_key == ""
     assert s.max_iterations == 12
     assert isinstance(s.max_iterations, int)
 
 
-def test_openrouter_api_key_override(monkeypatch, tmp_path):
-    monkeypatch.setenv("AGENT_DATABASE_URL", f"sqlite:///{tmp_path}/t.db")
-    monkeypatch.setenv("AGENT_OPENROUTER_API_KEY", "or-fake-key")
-
-    import config.settings as m
-    m._settings = None
-    s = m.get_settings()
-    assert s.openrouter_api_key == "or-fake-key"
-
-
 def test_max_iterations_override_coerces_to_int(monkeypatch, tmp_path):
-    monkeypatch.setenv("AGENT_DATABASE_URL", f"sqlite:///{tmp_path}/t.db")
-    monkeypatch.setenv("AGENT_MAX_ITERATIONS", "9")
-
-    import config.settings as m
-    m._settings = None
-    s = m.get_settings()
+    s = _env(monkeypatch, tmp_path, AGENT_MAX_ITERATIONS="9")
     assert s.max_iterations == 9
     assert isinstance(s.max_iterations, int)

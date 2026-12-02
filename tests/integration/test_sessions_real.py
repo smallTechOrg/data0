@@ -1,6 +1,6 @@
-"""Real-Gemini integration test for sessions / multi-turn (Phase 3).
+"""Real-LLM integration test for sessions / multi-turn (Phase 3).
 
-Requires `AGENT_GEMINI_API_KEY` in `.env` — auto-detect selects the real Gemini
+Requires `AGENT_ROUTER0_API_KEY` in `.env` — auto-detect selects router0
 provider. Drives upload -> ask -> follow-up through the `api_client` TestClient
 and asserts on REAL multi-turn behaviour: the follow-up answer reflects the
 prior turn's content. Also exercises the 20-turn cap, session CRUD, the

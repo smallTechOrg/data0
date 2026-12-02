@@ -31,6 +31,6 @@ Lets the agent autonomously materialize a new dataset via `save_dataset(df, name
 - Deleting a parent recursively deletes derived children (see [dataset-deletion-cascade.md](dataset-deletion-cascade.md)).
 
 ## Success Criteria
-- [ ] A question that calls `save_dataset` creates a new `origin=derived` dataset with lineage fields populated (real Gemini).
+- [ ] A question that calls `save_dataset` creates a new `origin=derived` dataset with lineage fields populated (real LLM).
 - [ ] Changing a parent marks the child stale; `/re-derive` clears it.
 - [ ] `/re-derive` on a non-derived dataset returns 400 `not_derived`.

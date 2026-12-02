@@ -1,6 +1,6 @@
-"""Real-Gemini integration test for slice-4b C30 notes + C31 compression.
+"""Real-LLM integration test for slice-4b C30 notes + C31 compression.
 
-Requires `AGENT_GEMINI_API_KEY` in `.env` (auto-detect selects the real Gemini
+Requires `AGENT_ROUTER0_API_KEY` in `.env` (auto-detect selects router0
 provider). This is the AUTHORITATIVE gate facet for on-demand dataset notes and
 their compression to facts. It asserts on REAL behaviour:
 
@@ -84,7 +84,7 @@ def test_describe_generates_real_notes_and_facts(api_client):
     )
 
     if status == "failed":
-        pytest.skip("real Gemini describe transiently failed (terminal, non-crash)")
+        pytest.skip("the real LLM describe transiently failed (terminal, non-crash)")
 
     context = result.get("context")
     facts = result.get("context_facts")

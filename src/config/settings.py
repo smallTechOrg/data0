@@ -13,14 +13,18 @@ class Settings(BaseSettings):
     database_url: str = Field(...)
     log_level: str = Field(default="INFO")
 
-    # LLM provider — auto-detected from whichever key is set if left blank
-    llm_provider: str = Field(default="")   # auto | gemini | openrouter | stub
-    llm_model: str = Field(default="")      # uses provider default when blank
+    # LLM provider — blank/auto picks router0 when its key is set (else
+    # anthropic). No key -> LLM disabled (never a silent stub). `stub` is the
+    # offline test/dev provider and must be selected explicitly.
+    llm_provider: str = Field(default="")   # auto | router0 | anthropic | stub
+    llm_model: str = Field(default="")      # provider default (claude-haiku-5-5) when blank
 
-    # Provider keys — set exactly one
+    # router0 — the OpenAI-compatible gateway every production LLM call goes through.
+    router0_api_key: str = Field(default="")
+    router0_base_url: str = Field(default="https://api.router0.smalltech.in/v1")
+
+    # Anthropic (optional direct provider; router0 is the production path).
     anthropic_api_key: str = Field(default="")
-    gemini_api_key: str = Field(default="")
-    openrouter_api_key: str = Field(default="")
 
     # ReAct loop cap — max plan/execute iterations per run. 12 gives heavy
     # multi-step tasks (e.g. merge -> aggregate -> encode -> scale -> fit a model

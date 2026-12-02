@@ -23,7 +23,7 @@ import pandas as pd
 from db.models import DatasetRow
 from db.session import create_db_session
 from graph.compress import extract_facts
-from llm.client import LLMClient
+from llm.client import LLMClient, LLMNotConfiguredError
 from observability.events import get_logger
 
 logger = get_logger("graph.describe")
@@ -54,7 +54,7 @@ _DESCRIBE_PROMPT_PATH = _PROMPTS_DIR / "describe.md"
 # Node tag so the stub provider can branch deterministically. The stub has no
 # `<node:describe>` branch, so OFFLINE the reply is a stub fallback string; this
 # helper still completes (status "done") but with placeholder text. The
-# authoritative gate is real Gemini, which returns real prose.
+# authoritative gate is the real LLM (router0), which returns real prose.
 _DESCRIBE_TAG = "<node:describe>"
 
 
@@ -167,6 +167,9 @@ def generate_dataset_notes(dataset_id: str) -> str:
             if notes:
                 break
             last_error = "empty response"
+        except LLMNotConfiguredError as exc:  # not transient — fail fast, no retry
+            last_error = str(exc)
+            break
         except Exception as exc:  # noqa: BLE001 — transient; retry then fail
             last_error = str(exc)
         logger.warning(

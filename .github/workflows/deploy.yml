@@ -7,10 +7,18 @@ name: Deploy to Cloud Run
 # Migrations run at container startup (see Dockerfile CMD), so there is no
 # separate migrate job.
 #
+# Runtime: the service runs as data0-run@ai-agent-boilerplate0.iam.gserviceaccount.com.
+# LLM: every call goes through router0 (OpenAI-compatible gateway). Its key comes
+# from Secret Manager secret `data0-router0-api-key` and is mounted as
+# AGENT_ROUTER0_API_KEY only when the secret has an enabled version. With no
+# version the app still deploys and runs with LLM features disabled (/health
+# reports llm_configured=false; LLM endpoints return 503). The legacy
+# AGENT_GEMINI_API_KEY env var is actively removed from the service.
+#
 # Required repo config (Settings -> Secrets and variables -> Actions):
-#   Secrets:   AGENT_GEMINI_API_KEY
-# Google Cloud sign-in is keyless (Workload Identity Federation, provider data0-github).
-#   Variables: PROJECT_ID, REGION, SERVICE_NAME, AGENT_LLM_MODEL
+#   Variables: PROJECT_ID, REGION, SERVICE_NAME
+# No GitHub secrets are used. Google Cloud sign-in is keyless (Workload Identity
+# Federation, provider data0-github, as github-actions-deployer).
 
 on:
   push:
@@ -19,6 +27,11 @@ on:
 permissions:
   contents: read
   id-token: write
+
+env:
+  RUNTIME_SERVICE_ACCOUNT: data0-run@ai-agent-boilerplate0.iam.gserviceaccount.com
+  ROUTER0_SECRET: data0-router0-api-key
+  LLM_MODEL: claude-haiku-5-5
 
 jobs:
   deploy:
@@ -35,11 +48,27 @@ jobs:
 
       - name: Build and deploy
         run: |
+          # Mount the router0 key only if the secret has an enabled version;
+          # otherwise deploy with the LLM disabled rather than failing.
+          ENABLED_VERSION=$(gcloud secrets versions list "$ROUTER0_SECRET" \
+            --project="${{ vars.PROJECT_ID }}" \
+            --filter=state=ENABLED --limit=1 --format='value(name)' || true)
+          SECRET_ARGS=()
+          if [ -n "$ENABLED_VERSION" ]; then
+            echo "router0 key: mounting $ROUTER0_SECRET:latest"
+            SECRET_ARGS=(--update-secrets="AGENT_ROUTER0_API_KEY=${ROUTER0_SECRET}:latest")
+          else
+            echo "::warning::$ROUTER0_SECRET has no enabled version — deploying with LLM disabled"
+          fi
+
           gcloud run deploy "${{ vars.SERVICE_NAME }}" \
             --source . \
             --region="${{ vars.REGION }}" \
             --project="${{ vars.PROJECT_ID }}" \
-            --update-env-vars="AGENT_GEMINI_API_KEY=${{ secrets.AGENT_GEMINI_API_KEY }},AGENT_DATABASE_URL=sqlite:////tmp/agent.db,AGENT_LLM_MODEL=${{ vars.AGENT_LLM_MODEL }},AGENT_GIT_SHA=${{ github.sha }}" \
+            --service-account="$RUNTIME_SERVICE_ACCOUNT" \
+            --remove-env-vars=AGENT_GEMINI_API_KEY \
+            --update-env-vars="AGENT_DATABASE_URL=sqlite:////tmp/agent.db,AGENT_LLM_MODEL=${LLM_MODEL},AGENT_GIT_SHA=${{ github.sha }}" \
+            "${SECRET_ARGS[@]}" \
             --quiet
 
       # A green deploy only means the gcloud command exited 0 — it says nothing

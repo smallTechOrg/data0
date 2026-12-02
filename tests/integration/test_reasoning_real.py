@@ -1,6 +1,6 @@
-"""Real-Gemini integration test for per-step reasoning (C33, slice-5a).
+"""Real-LLM integration test for per-step reasoning (C33, slice-5a).
 
-Requires `AGENT_GEMINI_API_KEY` (or another LLM key) in `.env`. Auto-detect
+Requires `AGENT_ROUTER0_API_KEY` (or another LLM key) in `.env`. Auto-detect
 selects the real provider. Drives upload -> ask through the `api_client`
 TestClient and asserts the run completes with a non-empty answer AND at least one
 `action_history` step carries a non-empty `reasoning` string (the plan prompt now

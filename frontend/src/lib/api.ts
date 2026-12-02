@@ -121,9 +121,14 @@ async function delJson<T>(path: string, payload: unknown): Promise<T> {
 
 export interface HealthResponse {
   status: string
+  /** 'router0' | 'anthropic' | 'stub', or 'none' when no LLM is configured. */
   provider: string
-  /** The model id the active provider will actually call (may be "" in stub). */
+  /** The model id the active provider will actually call ("" when not configured). */
   model?: string
+  /** False when no LLM is configured (LLM-backed endpoints return 503). */
+  llm_configured?: boolean
+  /** Why the LLM is unavailable, e.g. "LLM not configured: set AGENT_ROUTER0_API_KEY". */
+  llm_error?: string | null
   /** Short git SHA of the deployed build ("" in local dev). */
   version?: string
 }
@@ -324,7 +329,7 @@ export interface AskResponse {
   tokens_input?: number
   tokens_output?: number
   /**
-   * C39 — input tokens served from Gemini's implicit cache this run (a SUBSET
+   * C39 — input tokens served from the provider's prompt cache this run (a SUBSET
    * of `tokens_input`, never additional). 0 on cold/stub runs and on rows that
    * predate Phase 14; treat absent as 0.
    */

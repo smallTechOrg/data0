@@ -24,6 +24,6 @@ Compresses dataset notes and global memory into a short list of structured facts
 - Triggered after C30 notes generation and on `PATCH /memory`.
 
 ## Success Criteria
-- [ ] Generating notes then compression populates `context_facts` with a JSON array of ≤20 facts (real Gemini).
+- [ ] Generating notes then compression populates `context_facts` with a JSON array of ≤20 facts (real LLM).
 - [ ] `PATCH /memory` triggers compression of `global_memory` into `global_memory_facts`.
 - [ ] A compression failure leaves `[]`, not a crash, and does not block the run.

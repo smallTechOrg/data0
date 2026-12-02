@@ -1,6 +1,6 @@
-"""Real-Gemini integration test for slice-4b C24 NL data cleaning.
+"""Real-LLM integration test for slice-4b C24 NL data cleaning.
 
-Requires `AGENT_GEMINI_API_KEY` in `.env` (auto-detect selects the real Gemini
+Requires `AGENT_ROUTER0_API_KEY` in `.env` (auto-detect selects router0
 provider). This is the AUTHORITATIVE gate facet for the clean preview + apply path
 — it asserts on REAL behaviour:
 
@@ -34,7 +34,7 @@ def _upload(client, df: pd.DataFrame, name: str) -> str:
 
 
 @pytest.mark.usefixtures("_require_llm_key")
-def test_clean_preview_then_apply_real_gemini(api_client):
+def test_clean_preview_then_apply_real_llm(api_client):
     # A frame with some rows that contain null/blank values.
     df = pd.DataFrame(
         {

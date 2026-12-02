@@ -1,5 +1,8 @@
 import { StubBanner } from 'agent-frontend'
 
-// The offline-mode banner. Only renders content when provider === 'stub'
-// (no API key set) — that's the state worth previewing.
+// The LLM-status banner. Renders only when no LLM is configured
+// (provider === 'none', red) or the offline stub is selected explicitly
+// (provider === 'stub', yellow) — those are the states worth previewing.
+export const NotConfigured = () => <StubBanner provider="none" />
+
 export const StubMode = () => <StubBanner provider="stub" />
